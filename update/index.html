@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#14532d">
-<meta name="app-build" content="8">
-<meta name="app-version" content="1.7">
+<meta name="app-build" content="9">
+<meta name="app-version" content="1.8">
 <title>Lottery Credit Book</title>
 <style>
 :root{--g:#14532d;--g2:#166534;--gl:#dcfce7;--bg:#f4f5f2;--card:#fff;--tx:#1c1917;--mu:#6b7280;--bd:#e5e7eb;--red:#b91c1c;--redl:#fee2e2;--amb:#92400e}
@@ -74,6 +74,11 @@ h3{font-size:14px;margin:14px 0 8px}
 .stick{position:sticky;top:var(--hh,58px);z-index:4;background:var(--bg);margin:-4px -12px 8px;padding:6px 12px 2px;box-shadow:0 6px 6px -6px rgba(0,0,0,.18)}
 .stick .stats{margin-bottom:8px}.stick input[type=search]{margin-bottom:8px!important}
 @media (max-height:560px){.stick{position:static;box-shadow:none}}
+.drow{display:flex;align-items:center;gap:10px;padding:11px 12px;border-bottom:1px solid var(--bd);cursor:pointer}.drow:last-child{border-bottom:0}.drow:active{background:#f3f4f6}.drow .nm{font-weight:600}
+.chev{color:#9ca3af;font-size:22px;line-height:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}.chip{font:inherit;font-size:14px;border:1px solid var(--bd);background:#fff;border-radius:20px;padding:8px 13px;color:var(--tx)}.chip.on{background:var(--gl);border-color:#86efac}.chip small{color:var(--g2);font-weight:600}
+.selbox{display:flex;align-items:center;gap:8px;background:var(--gl);border:1px solid #bbf7d0;border-radius:10px;padding:10px 12px;margin-top:6px}
+.calc{background:#f9fafb;border:1px solid var(--bd);border-radius:10px;padding:10px 12px;margin-top:10px}.calc>div{display:flex;justify-content:space-between;padding:3px 0}.calc .tot{border-top:1px solid var(--bd);margin-top:4px;padding-top:7px;font-size:16px}
 .banner{background:#fef3c7;color:var(--amb);border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
 </style>
 </head>
@@ -172,30 +177,83 @@ function vDaily(){
   const ss=activeSellers();
   let h=backupBanner();
   if(!ss.length){$('#view').innerHTML=h+dateBar('date','vDaily')+noSellers();return}
-  h+=`<div class="stick">`+dateBar('date','vDaily')+`<div class="stats" id="dStats"></div>`+searchBox('dailyList')+`</div><div id="dList"></div>`;
+  h+=`<div class="stick">`+dateBar('date','vDaily')+`<div class="stats" id="dStats"></div>
+  <button class="btn" style="width:100%;padding:13px;font-size:16px;margin-bottom:8px" onclick="issueModal()">+ Issue tickets</button></div><div id="dList"></div>`;
   $('#view').innerHTML=h;dailyStats();dailyList();
 }
 function dailyStats(){
   const is=D.issues.filter(i=>i.date===ST.date);
   let c=0,d=0;for(const i of is){c+=sold(i);d+=due(i)}
   const n=activeSellers().filter(s=>issueOf(s.id,ST.date)).length,t=activeSellers().length;
-  $('#dStats').innerHTML=`<div class="stat"><b>${intf(c)}</b><span>Tickets sold · ${n}/${t} sellers</span></div><div class="stat hl"><b>${money(d)}</b><span>Net due from sellers</span></div>`;
+  $('#dStats').innerHTML=`<div class="stat"><b>${intf(c)}</b><span>Tickets · ${n}/${t} sellers</span></div><div class="stat hl"><b>${money(d)}</b><span>Total amount</span></div>`;
 }
 function dailyList(){
-  const ss=activeSellers().filter(match);
-  $('#dList').innerHTML=ss.length?`<div class="g2">${ss.map(s=>{const i=issueOf(s.id,ST.date)||{};
-    return `<div class="ent sm ${i.id?'done':''}" id="e${s.id}"><div class="nm">${esc(s.name)}</div><div class="mu">Comm. ${m0(i.id?i.comm:s.comm)}</div>
-    <input class="num" inputmode="numeric" placeholder="Sold" value="${i.id?sold(i):''}" onchange="setSold(${s.id},this.value)" style="margin-top:6px">
-    <div class="mu" id="r${s.id}" style="text-align:right;margin-top:4px">${resLine(i)}</div></div>`}).join('')}</div>`:'<div class="empty">No match</div>';
+  const ss=activeSellers();
+  const done=ss.filter(s=>issueOf(s.id,ST.date)),todo=ss.filter(s=>!issueOf(s.id,ST.date));
+  const extra=D.issues.filter(i=>i.date===ST.date&&seller(i.sellerId)&&seller(i.sellerId).active===false).map(i=>seller(i.sellerId));
+  const rows=[...done,...extra];
+  let h='';
+  if(rows.length){
+    h+=`<h3>Issued (${rows.length})</h3><div class="card" style="padding:0">`+rows.map(s=>{const i=issueOf(s.id,ST.date);const cr=balance(s.id);
+      return `<div class="drow" onclick="issueModal(${s.id},1)"><div class="sp"><div class="nm">${esc(s.name)}</div><div class="mu">${intf(sold(i))} × ${money((i.price??D.settings.price)-(i.comm||0))}</div></div>
+      <div style="text-align:right"><div><b>${money(due(i))}</b></div><div class="mu">Credit <span class="${cr>0?'pos':''}" style="font-weight:600">${money(cr)}</span></div></div><span class="chev">›</span></div>`}).join('')+`</div>`;
+  } else h+=`<div class="card empty">No tickets issued on this day yet.<br>Tap <b>+ Issue tickets</b> to add.</div>`;
+  if(todo.length)h+=`<h3>Not issued yet (${todo.length})</h3><div class="chips">${todo.map(s=>`<button class="chip" onclick="issueModal(${s.id})">${esc(s.name)}</button>`).join('')}</div>`;
+  $('#dList').innerHTML=h;
 }
-function resLine(i){return i.id?`Due <b style="color:var(--tx)">${money(due(i))}</b>`:'&nbsp;'}
-function setSold(sid,v){
-  const n=numv(v);let i=issueOf(sid,ST.date);const s=seller(sid);
-  if(n!==null&&(n<0||!Number.isInteger(n))){toast('Enter a whole number');dailyList();return}
-  if(n===null){if(i)D.issues=D.issues.filter(x=>x!==i)}
-  else{if(!i){i={id:nid(),sellerId:sid,date:ST.date,comm:+s.comm||0,price:D.settings.price};D.issues.push(i)}i.sold=n;delete i.issued;delete i.returned}
-  save();const cur=issueOf(sid,ST.date);$('#r'+sid).innerHTML=resLine(cur||{});$('#e'+sid).classList.toggle('done',!!cur);dailyStats();
+/* issue modal: sid = preselected seller, edit = editing existing entry (sets exact count) */
+let IM={sid:0,edit:false,q:''};
+function issueModal(sid,edit){
+  IM={sid:sid||0,edit:!!edit,q:''};
+  modal(`<div class="row"><h2 class="sp">${edit?'Edit tickets':'Issue tickets'}</h2><span class="mu">${fmtD(ST.date)}</span></div>
+  <div id="imSel"></div><div id="imForm"></div>`);
+  imRender();
 }
+function imRender(){
+  const s=IM.sid?seller(IM.sid):null;
+  if(!s){
+    $('#imSel').innerHTML=`<label>Select seller</label><input type="search" id="imQ" placeholder="Search seller…" value="${esc(IM.q)}" oninput="IM.q=this.value;imList()"><div id="imList" class="chips" style="margin-top:8px;max-height:46vh;overflow:auto"></div>`;
+    $('#imForm').innerHTML='';imList();return;
+  }
+  const ex=issueOf(s.id,ST.date);const net=r2((ex?(ex.price??D.settings.price)-(ex.comm||0):D.settings.price-(+s.comm||0)));
+  $('#imSel').innerHTML=`<div class="selbox"><div class="sp"><div class="nm" style="font-size:16px">${esc(s.name)}</div><div class="mu">${[s.area,s.phone].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div></div>${IM.edit?'':`<button class="btn sm sec" onclick="IM.sid=0;imRender()">Change</button>`}</div>`;
+  $('#imForm').innerHTML=`${ex&&!IM.edit?`<div class="banner" style="margin-top:8px">Already issued today: <b>${intf(sold(ex))}</b> tickets. The amount below will be added.</div>`:''}
+  <label>${IM.edit?'Number of tickets':'Tickets to issue'}</label>
+  <input id="imN" class="num" inputmode="numeric" style="font-size:22px;padding:12px" value="${IM.edit&&ex?sold(ex):''}" oninput="imCalc()" onkeydown="if(event.key==='Enter')imSave(false)">
+  <div class="calc">
+   <div><span>Price per ticket</span><b>${money(net)}</b></div>
+   <div class="mu" style="margin-top:-4px;margin-bottom:4px;justify-content:flex-end">Rs. ${m0(ex?(ex.price??D.settings.price):D.settings.price)} − commission ${m0(ex?ex.comm:s.comm)}</div>
+   <div><span>Amount</span><b id="imAmt">Rs. 0.00</b></div>
+   <div><span>Credit now</span><b>${money(balance(s.id))}</b></div>
+   <div class="tot"><span>Credit after</span><b id="imAfter"></b></div>
+  </div>
+  <div class="row" style="margin-top:14px;flex-wrap:wrap">${IM.edit?`<button class="btn red sm" onclick="imDelete()">Delete</button>`:''}<span class="sp"></span><button class="btn sec" onclick="closeModal()">Cancel</button>${IM.edit?'':`<button class="btn sec" onclick="imSave(true)">Issue + next</button>`}<button class="btn" onclick="imSave(false)">${IM.edit?'Save':'Issue'}</button></div>`;
+  imCalc();setTimeout(()=>{const f=$('#imN');f&&f.focus()},60);
+}
+function imList(){
+  const q=IM.q.toLowerCase();
+  const ss=activeSellers().filter(s=>!q||(s.name+' '+(s.area||'')+' '+(s.phone||'')).toLowerCase().includes(q));
+  $('#imList').innerHTML=ss.map(s=>{const i=issueOf(s.id,ST.date);return `<button class="chip ${i?'on':''}" onclick="IM.sid=${s.id};imRender()">${esc(s.name)}${i?` <small>✓ ${intf(sold(i))}</small>`:''}</button>`}).join('')||'<div class="mu">No match</div>';
+}
+function imCalc(){
+  const s=seller(IM.sid);if(!s)return;const ex=issueOf(s.id,ST.date);
+  const net=ex?(ex.price??D.settings.price)-(ex.comm||0):D.settings.price-(+s.comm||0);
+  const v=numv($('#imN').value)||0;const amt=r2(v*net);
+  const now=balance(s.id);const after=IM.edit&&ex?r2(now-due(ex)+amt):r2(now+amt);
+  $('#imAmt').textContent=money(amt);$('#imAfter').textContent=money(after);
+}
+function imSave(next){
+  const s=seller(IM.sid);if(!s)return;const n=numv($('#imN').value);
+  if(n===null||n<0||!Number.isInteger(n)){toast('Enter a whole number');return}
+  if(!IM.edit&&n===0){toast('Enter number of tickets');return}
+  let i=issueOf(s.id,ST.date);
+  if(!i){i={id:nid(),sellerId:s.id,date:ST.date,comm:+s.comm||0,price:D.settings.price,sold:0};D.issues.push(i)}
+  i.sold=IM.edit?n:sold(i)+n;delete i.issued;delete i.returned;
+  if(i.sold===0)D.issues=D.issues.filter(x=>x!==i);
+  save();toast(`${s.name}: ${intf(n)} tickets ${IM.edit?'saved':'issued'}`);dailyStats();dailyList();
+  if(next){issueModal();}else closeModal();
+}
+function imDelete(){const s=seller(IM.sid);const i=issueOf(IM.sid,ST.date);if(!i)return;if(!confirm(`Delete ${s.name}'s tickets for ${fmtD(ST.date)}?`))return;D.issues=D.issues.filter(x=>x!==i);save();closeModal();dailyStats();dailyList();toast('Deleted')}
 
 /* ---------- COLLECT (payments) ---------- */
 function vCollect(){
