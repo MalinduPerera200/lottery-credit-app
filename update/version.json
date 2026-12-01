@@ -1,1 +1,1 @@
-{"build": 10, "version": "1.9", "notes": "Issue tickets form now has its own date picker (\u2039 \u203a / calendar / Today)."}
+{"build": 11, "version": "2.0", "notes": "New Collect page: tap '+ Collect payment', pick date and seller, enter cash, win tickets and expenses. Shows owes, total and balance after. Tap a collected seller to edit or delete."}

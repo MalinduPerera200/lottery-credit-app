@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#14532d">
-<meta name="app-build" content="10">
-<meta name="app-version" content="1.9">
+<meta name="app-build" content="11">
+<meta name="app-version" content="2.0">
 <title>Lottery Credit Book</title>
 <style>
 :root{--g:#14532d;--g2:#166534;--gl:#dcfce7;--bg:#f4f5f2;--card:#fff;--tx:#1c1917;--mu:#6b7280;--bd:#e5e7eb;--red:#b91c1c;--redl:#fee2e2;--amb:#92400e}
@@ -214,7 +214,7 @@ function imRender(){
   const s=IM.sid?seller(IM.sid):null;
   if(!s){
     $('#imSel').innerHTML=`<label>Select seller</label><input type="search" id="imQ" placeholder="Search seller…" value="${esc(IM.q)}" oninput="IM.q=this.value;imList()"><div id="imList" class="chips" style="margin-top:8px;max-height:46vh;overflow:auto"></div>`;
-    $('#imForm').innerHTML='';imList();return;
+    $('#imForm').innerHTML=`<div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn sec" onclick="closeModal()">Cancel</button></div>`;imList();return;
   }
   const ex=issueOf(s.id,ST.date);const net=r2((ex?(ex.price??D.settings.price)-(ex.comm||0):D.settings.price-(+s.comm||0)));
   $('#imSel').innerHTML=`<div class="selbox"><div class="sp"><div class="nm" style="font-size:16px">${esc(s.name)}</div><div class="mu">${[s.area,s.phone].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div></div>${IM.edit?'':`<button class="btn sm sec" onclick="IM.sid=0;imRender()">Change</button>`}</div>`;
@@ -267,52 +267,108 @@ function vCollect(){
   const ss=activeSellers();
   let h=backupBanner();
   if(!ss.length){$('#view').innerHTML=h+dateBar('cdate','vCollect',1)+noSellers();return}
-  h+=`<div class="stick">`+dateBar('cdate','vCollect',1)+`<div class="stats" id="cStats"></div>`+searchBox('collectList')+`</div><div class="mu" style="margin:-4px 0 8px">Select the date the tickets were <b>sold</b> (opens on yesterday). “Owes” = this day's tickets + any old credit.</div><div id="cList"></div>`;
+  h+=`<div class="stick">`+dateBar('cdate','vCollect',1)+`<div class="stats" id="cStats"></div>
+  <button class="btn" style="width:100%;padding:13px;font-size:16px;margin-bottom:8px" onclick="payModal()">+ Collect payment</button></div>
+  <div class="mu" style="margin:0 2px 4px">Date = the day the tickets were <b>sold</b> (opens on yesterday).</div><div id="cList"></div>`;
   $('#view').innerHTML=h;collectStats();collectList();
 }
 function owesBefore(sid,d){return balance(sid,d,addDays(d,-1))}
 function collectStats(){
   const ps=D.payments.filter(p=>p.date===ST.cdate);let c=0,w=0,x=0;for(const p of ps){c+=p.cash||0;w+=p.win||0}for(const e of D.expenses)if(e.date===ST.cdate)x+=e.amount||0;
   let ow=0;for(const s of activeSellers())ow+=Math.max(0,owesBefore(s.id,ST.cdate));
-  $('#cStats').innerHTML=`<div class="stat"><b>${money(c)}</b><span>Cash received</span></div><div class="stat"><b>${money(w)}</b><span>Win tickets received</span></div><div class="stat hl"><b>${money(c+w)}</b><span>Total collected</span></div><div class="stat ${ow-(c+w+x)>0?'warn':''}"><b>${money(ow-(c+w+x))}</b><span>Still to collect</span></div>${x?`<div class="stat"><b>${money(x)}</b><span>Expenses</span></div>`:''}`;
+  const left=r2(ow-(c+w+x));
+  $('#cStats').innerHTML=`<div class="stat hl"><b>${money(c+w+x)}</b><span>Collected · cash ${m0(c)} · win ${m0(w)}${x?' · exp '+m0(x):''}</span></div><div class="stat ${left>0?'warn':''}"><b>${money(left)}</b><span>Still to collect</span></div>`;
 }
+const hasPay=(sid,d)=>!!payOf(sid,d)||expSum(sid,d)>0;
 function collectList(){
-  const ss=activeSellers().filter(match);
-  $('#cList').innerHTML=ss.map(s=>{const p=payOf(s.id,ST.cdate)||{};const ow=owesBefore(s.id,ST.cdate);const ex=expSum(s.id,ST.cdate);const after=r2(ow-paid(p)-ex);
-    return `<div class="ent ${p.id||ex?'done':''}" id="c${s.id}"><div class="row"><span class="nm">${esc(s.name)}</span><span class="sp"></span><span class="mu">Owes</span>&nbsp;<b class="${ow>0?'pos':''}">${money(ow)}</b></div>
-    <div class="grid"><div><label>Cash</label><input class="num" inputmode="decimal" value="${p.cash||''}" onchange="setPay(${s.id},'cash',this.value)"></div>
-    <div><label>Win tickets (Rs.)</label><input class="num" inputmode="decimal" value="${p.win||''}" onchange="setPay(${s.id},'win',this.value)"></div></div>
-    <div class="res" style="align-items:center"><button class="btn sm sec" onclick="expModal(${s.id})">+ Expense</button>${ex?`<a href="#" onclick="expModal(${s.id});return false">Expenses: <b>${money(ex)}</b></a>`:''}</div>
-    <div class="res"><span class="mu">${ow>0?`<a href="#" onclick="fillFull(${s.id});return false">Paid in full</a>`:''}</span><span id="ca${s.id}">Balance after: <b class="${after>0?'pos':after<0?'neg':''}">${money(after)}</b></span></div></div>`}).join('')||'<div class="empty">No match</div>';
+  const d=ST.cdate,ss=activeSellers();
+  const done=ss.filter(s=>hasPay(s.id,d));
+  const todo=ss.filter(s=>!hasPay(s.id,d)&&owesBefore(s.id,d)>0.004);
+  let h='';
+  if(done.length){
+    h+=`<h3>Collected (${done.length})</h3><div class="card" style="padding:0">`+done.map(s=>{const p=payOf(s.id,d)||{};const ex=expSum(s.id,d);const ow=owesBefore(s.id,d);const after=r2(ow-paid(p)-ex);
+      const parts=[p.cash?'Cash '+m0(p.cash):'',p.win?'Win '+m0(p.win):'',ex?'Exp '+m0(ex):''].filter(Boolean).join(' · ');
+      return `<div class="drow" onclick="payModal(${s.id},1)"><div class="sp"><div class="nm">${esc(s.name)}</div><div class="mu">${parts}</div></div>
+      <div style="text-align:right"><div><b>${money(paid(p)+ex)}</b></div><div class="mu">Balance <span class="${after>0?'pos':after<0?'neg':''}" style="font-weight:600">${money(after)}</span></div></div><span class="chev">›</span></div>`}).join('')+`</div>`;
+  } else h+=`<div class="card empty">No payments for this day yet.<br>Tap <b>+ Collect payment</b> to add.</div>`;
+  if(todo.length)h+=`<h3>Not collected yet (${todo.length})</h3><div class="card" style="padding:0">${todo.map(s=>`<div class="drow" onclick="payModal(${s.id})"><div class="sp nm">${esc(s.name)}</div><div style="text-align:right"><div class="mu">Owes</div><b class="pos">${money(owesBefore(s.id,d))}</b></div><span class="chev">›</span></div>`).join('')}</div>`;
+  $('#cList').innerHTML=h;
 }
-function setPay(sid,f,v){
-  const n=numv(v);if(n!==null&&n<0){toast('Cannot be negative');return}
-  let p=payOf(sid,ST.cdate);
-  if(!p){if(!n)return;p={id:nid(),sellerId:sid,date:ST.cdate,cash:0,win:0};D.payments.push(p)}
-  p[f]=n||0;if(!p.cash&&!p.win)D.payments=D.payments.filter(x=>x!==p);
-  save();const ow=owesBefore(sid,ST.cdate);const after=r2(ow-paid(payOf(sid,ST.cdate)||{})-expSum(sid,ST.cdate));
-  $('#ca'+sid).innerHTML=`Balance after: <b class="${after>0?'pos':after<0?'neg':''}">${money(after)}</b>`;
-  $('#c'+sid).classList.toggle('done',!!payOf(sid,ST.cdate)||expSum(sid,ST.cdate)>0);collectStats();
+/* payment modal: one payment record (cash, win) + expenses per seller per date; changes are kept until Save */
+let PM={sid:0,edit:false,q:'',exps:[],cash:'',win:''};
+function payModal(sid,edit){
+  PM={sid:sid||0,edit:!!edit,q:'',exps:[],cash:'',win:''};
+  modal(`<div class="row"><h2 class="sp">${edit?'Edit payment':'Collect payment'}</h2>${edit?`<span class="mu">${fmtD(ST.cdate)}</span>`:''}</div>
+  ${edit?'':`<label>Tickets sold on</label><div class="datebar" style="margin-bottom:0"><button class="btn icon" onclick="pmDate(addDays(ST.cdate,-1))">‹</button><input type="date" id="pmD" value="${ST.cdate}" onchange="if(this.value)pmDate(this.value)"><button class="btn icon" onclick="pmDate(addDays(ST.cdate,1))">›</button><button class="btn sm sec" onclick="pmDate(addDays(today(),-1))">Yesterday</button></div><div class="mu" id="pmDay" style="margin-top:3px"></div>`}
+  <div id="pmSel"></div><div id="pmForm"></div>`);
+  pmDayLbl();pmLoad();pmRender();
 }
-function fillFull(sid){const ow=owesBefore(sid,ST.cdate);const p=payOf(sid,ST.cdate)||{};const cash=r2(ow-(p.win||0)-expSum(sid,ST.cdate));if(cash<0)return;setPay(sid,'cash',cash);collectList()}
-
-/* expenses */
-function expModal(sid){
-  const s=seller(sid);const ex=expsOf(sid,ST.cdate);
-  modal(`<h2>Expenses – ${esc(s.name)}</h2><div class="mu">${fmtD(ST.cdate)} · deducted from this seller's balance</div>
-  ${ex.length?`<div class="card list" style="margin-top:10px">${ex.map(e=>`<div class="it"><div class="sp">${esc(e.reason)}</div><b>${money(e.amount)}</b><button class="btn sm sec" onclick="delExp(${e.id},${sid})">✕</button></div>`).join('')}<div class="it"><b class="sp">Total</b><b>${money(expSum(sid,ST.cdate))}</b><span style="width:38px"></span></div></div>`:''}
-  <label>Reason *</label><input id="xReason" placeholder="e.g. Bus fare, Phone reload">
-  <label>Amount (Rs.) *</label><input id="xAmt" class="num" inputmode="decimal">
-  <div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn sec" onclick="closeModal();collectStats();collectList()">Close</button><button class="btn" onclick="saveExp(${sid})">Save</button></div>`);
-  setTimeout(()=>{const f=$('#xReason');f&&f.focus()},50);
+function pmDayLbl(){const e=$('#pmDay');if(e)e.textContent=dayName(ST.cdate)+(ST.cdate===today()?' (today)':ST.cdate===addDays(today(),-1)?' (yesterday)':'')}
+function pmLoad(){ // load saved values of the selected seller for the selected date
+  if(!PM.sid){PM.exps=[];PM.cash='';PM.win='';return}
+  const p=payOf(PM.sid,ST.cdate)||{};PM.cash=p.cash||'';PM.win=p.win||'';
+  PM.exps=expsOf(PM.sid,ST.cdate).map(e=>({reason:e.reason,amount:e.amount}));
 }
-function saveExp(sid){
-  const reason=$('#xReason').value.trim(),amt=numv($('#xAmt').value);
-  if(!reason){toast('Enter a reason');return}if(amt===null||amt<=0){toast('Enter a valid amount');return}
-  D.expenses.push({id:nid(),sellerId:sid,date:ST.cdate,reason,amount:r2(amt)});save();toast('Expense saved');
-  closeModal();collectStats();collectList();
+function pmDate(d){ST.cdate=d;$('#pmD').value=d;pmDayLbl();render();pmLoad();pmRender()}
+function pmRender(){
+  const s=PM.sid?seller(PM.sid):null;
+  if(!s){
+    $('#pmSel').innerHTML=`<label>Select seller</label><input type="search" placeholder="Search seller…" value="${esc(PM.q)}" oninput="PM.q=this.value;pmList()"><div id="pmList" class="chips" style="margin-top:8px;max-height:46vh;overflow:auto"></div>`;
+    $('#pmForm').innerHTML=`<div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn sec" onclick="closeModal()">Cancel</button></div>`;pmList();return;
+  }
+  const had=hasPay(s.id,ST.cdate);
+  $('#pmSel').innerHTML=`<div class="selbox"><div class="sp"><div class="nm" style="font-size:16px">${esc(s.name)}</div><div class="mu">${[s.area,s.phone].filter(Boolean).map(esc).join(' · ')||'&nbsp;'}</div></div>${PM.edit?'':`<button class="btn sm sec" onclick="PM.sid=0;pmLoad();pmRender()">Change</button>`}</div>`;
+  $('#pmForm').innerHTML=`${had&&!PM.edit?`<div class="banner" style="margin-top:8px">A payment is already saved for this day. You are editing it.</div>`:''}
+  <div class="calc" style="margin-top:10px"><div><span>Owes (this day + old credit)</span><b class="pos" id="pmOw"></b></div></div>
+  <div class="grid" style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+   <div><label>Cash (Rs.)</label><input id="pmCash" class="num" inputmode="decimal" style="font-size:18px" value="${PM.cash}" oninput="PM.cash=this.value;pmCalc()"></div>
+   <div><label>Win tickets (Rs.)</label><input id="pmWin" class="num" inputmode="decimal" style="font-size:18px" value="${PM.win}" oninput="PM.win=this.value;pmCalc()"></div></div>
+  <div class="row" style="margin-top:6px"><a href="#" onclick="pmFull();return false" style="font-size:14px">Paid in full</a></div>
+  <label>Expenses</label>
+  <div id="pmExps"></div>
+  <div class="row" style="gap:6px"><input id="pmXr" placeholder="Reason (e.g. Bus fare)" style="flex:2"><input id="pmXa" class="num" inputmode="decimal" placeholder="Rs." style="flex:1"><button class="btn sm sec" style="padding:10px 12px" onclick="pmAddExp()">Add</button></div>
+  <div class="calc">
+   <div><span>Cash</span><b id="pmC"></b></div><div><span>Win tickets</span><b id="pmW"></b></div><div><span>Expenses</span><b id="pmE"></b></div>
+   <div><span>Total</span><b id="pmT"></b></div>
+   <div class="tot"><span>Balance after</span><b id="pmA"></b></div>
+  </div>
+  <div class="row" style="margin-top:14px;flex-wrap:wrap">${had?`<button class="btn red sm" onclick="pmDelete()">Delete</button>`:''}<span class="sp"></span><button class="btn sec" onclick="closeModal()">Cancel</button>${PM.edit?'':`<button class="btn sec" onclick="pmSave(true)">Save + next</button>`}<button class="btn" onclick="pmSave(false)">Save</button></div>`;
+  pmExps();pmCalc();setTimeout(()=>{const f=$('#pmCash');f&&!PM.cash&&f.focus()},60);
 }
-function delExp(id,sid){if(!confirm('Delete this expense?'))return;D.expenses=D.expenses.filter(e=>e.id!==id);save();expModal(sid)}
+function pmList(){
+  const q=PM.q.toLowerCase(),d=ST.cdate;
+  const ss=activeSellers().filter(s=>!q||(s.name+' '+(s.area||'')+' '+(s.phone||'')).toLowerCase().includes(q));
+  $('#pmList').innerHTML=ss.map(s=>{const ok=hasPay(s.id,d),ow=owesBefore(s.id,d);return `<button class="chip ${ok?'on':''}" onclick="PM.sid=${s.id};pmLoad();pmRender()">${esc(s.name)} <small style="color:${ok?'var(--g2)':ow>0?'var(--red)':'var(--mu)'}">${ok?'✓ paid':m0(ow)}</small></button>`}).join('')||'<div class="mu">No match</div>';
+}
+function pmExps(){
+  $('#pmExps').innerHTML=PM.exps.length?`<div class="card list" style="padding:2px 10px;margin-bottom:6px">${PM.exps.map((e,k)=>`<div class="it" style="padding:7px 0"><div class="sp">${esc(e.reason)}</div><b>${money(e.amount)}</b><button class="btn sm sec" style="padding:4px 9px" onclick="PM.exps.splice(${k},1);pmExps();pmCalc()">✕</button></div>`).join('')}</div>`:'';
+}
+function pmAddExp(){
+  const r=$('#pmXr').value.trim(),a=numv($('#pmXa').value);
+  if(!r){toast('Enter a reason');return}if(a===null||a<=0){toast('Enter a valid amount');return}
+  PM.exps.push({reason:r,amount:r2(a)});$('#pmXr').value='';$('#pmXa').value='';pmExps();pmCalc();
+}
+function pmVals(){const c=numv(PM.cash)||0,w=numv(PM.win)||0,x=r2(PM.exps.reduce((a,e)=>a+e.amount,0));return{c,w,x,t:r2(c+w+x)}}
+function pmCalc(){
+  const ow=owesBefore(PM.sid,ST.cdate),v=pmVals(),after=r2(ow-v.t);
+  $('#pmOw').textContent=money(ow);$('#pmC').textContent=money(v.c);$('#pmW').textContent=money(v.w);$('#pmE').textContent=money(v.x);$('#pmT').textContent=money(v.t);
+  const a=$('#pmA');a.textContent=money(after);a.className=after>0?'pos':after<0?'neg':'';
+}
+function pmFull(){const ow=owesBefore(PM.sid,ST.cdate),v=pmVals();const c=r2(ow-v.w-v.x);if(c<0){toast('Win + expenses already cover it');return}PM.cash=c;$('#pmCash').value=c;pmCalc()}
+function pmSave(next){
+  const s=seller(PM.sid);if(!s)return;const c=numv(PM.cash),w=numv(PM.win);
+  if((c!==null&&c<0)||(w!==null&&w<0)){toast('Amounts cannot be negative');return}
+  if($('#pmXr').value.trim()||$('#pmXa').value.trim()){toast('Tap “Add” for the expense first');return}
+  const d=ST.cdate;
+  D.payments=D.payments.filter(p=>!(p.sellerId===s.id&&p.date===d));
+  if(c||w)D.payments.push({id:nid(),sellerId:s.id,date:d,cash:r2(c||0),win:r2(w||0)});
+  D.expenses=D.expenses.filter(e=>!(e.sellerId===s.id&&e.date===d));
+  PM.exps.forEach(e=>D.expenses.push({id:nid(),sellerId:s.id,date:d,reason:e.reason,amount:e.amount}));
+  save();toast(`${s.name}: ${money(pmVals().t)} saved`);collectStats();collectList();
+  if(next)payModal();else closeModal();
+}
+function pmDelete(){const s=seller(PM.sid),d=ST.cdate;if(!confirm(`Delete ${s.name}'s payment and expenses for ${fmtD(d)}?`))return;
+  D.payments=D.payments.filter(p=>!(p.sellerId===s.id&&p.date===d));D.expenses=D.expenses.filter(e=>!(e.sellerId===s.id&&e.date===d));save();closeModal();collectStats();collectList();toast('Deleted')}
 
 /* ---------- SELLERS ---------- */
 function vSellers(){
