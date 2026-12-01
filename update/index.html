@@ -1,0 +1,481 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<meta name="theme-color" content="#14532d">
+<meta name="app-build" content="7">
+<meta name="app-version" content="1.6">
+<title>Lottery Credit Book</title>
+<style>
+:root{--g:#14532d;--g2:#166534;--gl:#dcfce7;--bg:#f4f5f2;--card:#fff;--tx:#1c1917;--mu:#6b7280;--bd:#e5e7eb;--red:#b91c1c;--redl:#fee2e2;--amb:#92400e}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
+header{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:12px 14px 10px}
+header h1{margin:0;font-size:18px;font-weight:600}
+header .sub{font-size:12px;opacity:.8}
+main{padding:12px 12px 90px;max-width:760px;margin:0 auto}
+nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:#fff;border-top:1px solid var(--bd)}
+nav button{flex:1;border:0;background:none;padding:8px 0 10px;font-size:11px;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:2px}
+nav button svg{width:22px;height:22px}
+nav button.on{color:var(--g);font-weight:600}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:12px;padding:12px;margin-bottom:10px}
+.row{display:flex;align-items:center;gap:8px}
+.sp{flex:1}
+.mu{color:var(--mu);font-size:12px}
+.datebar{display:flex;align-items:center;gap:6px;margin-bottom:10px}
+.datebar input{flex:1}
+input,select{font:inherit;padding:9px 10px;border:1px solid #d1d5db;border-radius:8px;background:#fff;width:100%;color:var(--tx)}
+input:focus,select:focus{outline:2px solid #86efac;border-color:var(--g2)}
+input.num{text-align:right}
+label{display:block;font-size:12px;color:var(--mu);margin:8px 0 3px}
+.btn{white-space:nowrap;font:inherit;border:0;border-radius:8px;padding:10px 14px;background:var(--g);color:#fff;font-weight:600}
+.btn.sec{background:#fff;color:var(--g);border:1px solid var(--g)}
+.btn.sm{padding:6px 10px;font-size:13px}
+.btn.red{background:var(--red)}
+.btn.icon{padding:8px 12px;background:#fff;color:var(--g);border:1px solid var(--bd);font-size:18px;line-height:1}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:10px}
+.stat{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:17px}
+.stat span{font-size:11px;color:var(--mu)}
+.stat.hl{background:var(--gl);border-color:#bbf7d0}
+.stat.warn{background:var(--redl);border-color:#fecaca}
+.ent{background:#fff;border:1px solid var(--bd);border-radius:10px;padding:10px;margin-bottom:8px}
+.ent .nm{font-weight:600}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:8px}.g2 .ent{margin:0;padding:9px}.g2 .nm{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ent .grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:6px}
+.ent .grid label{margin:0 0 2px}
+.ent .res{display:flex;justify-content:space-between;margin-top:6px;font-size:13px}
+.ent.done{border-left:4px solid var(--g2)}
+.pos{color:var(--red);font-weight:600}
+.neg{color:var(--g2);font-weight:600}
+.list .it{display:flex;align-items:center;gap:10px;padding:11px 4px;border-bottom:1px solid var(--bd)}
+.list .it:last-child{border-bottom:0}
+.tabs{display:flex;gap:6px;margin-bottom:10px;overflow-x:auto}
+.tabs button{font:inherit;font-size:13px;border:1px solid var(--bd);background:#fff;border-radius:20px;padding:7px 14px;white-space:nowrap;color:var(--tx)}
+.tabs button.on{background:var(--g);border-color:var(--g);color:#fff}
+.tw{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:13px;background:#fff}
+th,td{padding:7px 6px;border-bottom:1px solid var(--bd);text-align:right;white-space:nowrap}
+th{font-size:11px;color:var(--mu);font-weight:600;background:#f9fafb;position:sticky;top:0}
+th:first-child,td:first-child{text-align:left}
+tfoot td{font-weight:700;background:#f9fafb}
+table.cmp th,table.cmp td{padding:7px 3px;font-size:12px}table.cmp th:first-child,table.cmp td:first-child{padding-left:6px}table.cmp th:last-child,table.cmp td:last-child{padding-right:6px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.sheet{background:#fff;width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:16px 16px 0 0;padding:16px}
+.sheet h2{margin:0 0 6px;font-size:17px}
+.toast{position:fixed;left:50%;bottom:80px;transform:translateX(-50%);background:#111;color:#fff;padding:9px 16px;border-radius:20px;font-size:13px;z-index:30;opacity:0;transition:.25s;pointer-events:none}
+.toast.show{opacity:.92}
+.empty{text-align:center;color:var(--mu);padding:30px 10px}
+.pill{font-size:11px;padding:2px 8px;border-radius:10px;background:#f3f4f6;color:var(--mu)}
+.pill.red{background:var(--redl);color:var(--red)}
+.pill.amb{background:#fef3c7;color:var(--amb)}
+h3{font-size:14px;margin:14px 0 8px}
+.stick{position:sticky;top:var(--hh,58px);z-index:4;background:var(--bg);margin:-4px -12px 8px;padding:6px 12px 2px;box-shadow:0 6px 6px -6px rgba(0,0,0,.18)}
+.stick .stats{margin-bottom:8px}.stick input[type=search]{margin-bottom:8px!important}
+@media (max-height:560px){.stick{position:static;box-shadow:none}}
+.banner{background:#fef3c7;color:var(--amb);border-radius:10px;padding:9px 12px;font-size:13px;margin-bottom:10px;display:flex;gap:8px;align-items:center}
+</style>
+</head>
+<body>
+<header><h1 id="hTitle">Lottery Credit Book</h1><div class="sub" id="hSub"></div></header>
+<main id="view"></main>
+<nav id="nav"></nav>
+<div class="toast" id="toast"></div>
+<div id="modalRoot"></div>
+<script>
+'use strict';
+/* ---------- storage ---------- */
+const KEY='lcb_data_v1';
+const APP_BUILD=+(document.querySelector('meta[name=app-build]')||{}).content||0;
+const APP_VER=(document.querySelector('meta[name=app-version]')||{}).content||'';
+const blank=()=>({settings:{price:40,bizName:'',lastBackup:null},sellers:[],issues:[],payments:[],expenses:[],seq:1});
+let D=blank();
+const NB=window.AndroidBridge&&AndroidBridge.store?AndroidBridge:null;
+function load(){try{let s=NB?NB.load():'';if(!s){try{s=localStorage.getItem(KEY)}catch(e){}}if(s){D=Object.assign(blank(),JSON.parse(s));if(!Array.isArray(D.expenses))D.expenses=[];D.settings=Object.assign(blank().settings,D.settings);}}catch(e){console.log('load fail',e)}}
+function save(){const j=JSON.stringify(D);let ok=false;if(NB){try{ok=NB.store(j)}catch(e){}}try{localStorage.setItem(KEY,j);ok=true}catch(e){}if(!ok)toast('Could not save! Storage error');}
+function nid(){return D.seq++}
+load();
+try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
+
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const r2=n=>Math.round((+n||0)*100)/100;
+const money=n=>'Rs. '+r2(n).toLocaleString('en-US',{minimumFractionDigits:2,maximumFractionDigits:2});
+const m0=n=>r2(n).toLocaleString('en-US',{minimumFractionDigits:0,maximumFractionDigits:2});
+const intf=n=>(+n||0).toLocaleString('en-US');
+function today(){const d=new Date();return ymd(d)}
+function ymd(d){return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function addDays(s,n){const d=new Date(s+'T00:00:00');d.setDate(d.getDate()+n);return ymd(d)}
+function fmtD(s){if(!s)return '-';const d=new Date(s+'T00:00:00');return d.toLocaleDateString('en-GB',{day:'2-digit',month:'short',year:'numeric'})}
+function dayName(s){return new Date(s+'T00:00:00').toLocaleDateString('en-GB',{weekday:'long'})}
+function monthStart(s){return s.slice(0,8)+'01'}
+function monthEnd(s){const d=new Date(s.slice(0,8)+'01T00:00:00');d.setMonth(d.getMonth()+1);d.setDate(0);return ymd(d)}
+function daysBetween(a,b){return Math.round((new Date(b+'T00:00:00')-new Date(a+'T00:00:00'))/864e5)}
+function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(toast._t);toast._t=setTimeout(()=>t.classList.remove('show'),1800)}
+const numv=v=>{v=String(v).trim();if(v==='')return null;const n=parseFloat(v);return isNaN(n)?null:n};
+
+/* ---------- domain ---------- */
+const seller=id=>D.sellers.find(s=>s.id===id);
+const activeSellers=()=>D.sellers.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+function sold(i){return i.sold!=null?i.sold:Math.max(0,(i.issued||0)-(i.returned||0))}
+function due(i){return r2(sold(i)*((i.price??D.settings.price)-(i.comm||0)))}
+function commAmt(i){return r2(sold(i)*(i.comm||0))}
+function paid(p){return r2((p.cash||0)+(p.win||0))}
+function expsOf(sid,date){return D.expenses.filter(e=>e.sellerId===sid&&e.date===date)}
+function expSum(sid,date){return r2(expsOf(sid,date).reduce((a,e)=>a+(e.amount||0),0))}
+function issueOf(sid,date){return D.issues.find(i=>i.sellerId===sid&&i.date===date)}
+function payOf(sid,date){return D.payments.find(p=>p.sellerId===sid&&p.date===date)}
+/* balance considering issues with date<=dIss and payments with date<=dPay (inclusive). null = all */
+function balance(sid,dIss=null,dPay=null){
+  const s=seller(sid);let b=+(s&&s.opening)||0;
+  for(const i of D.issues)if(i.sellerId===sid&&(dIss===null||i.date<=dIss))b+=due(i);
+  for(const p of D.payments)if(p.sellerId===sid&&(dPay===null||p.date<=dPay))b-=paid(p);
+  for(const e of D.expenses)if(e.sellerId===sid&&(dPay===null||e.date<=dPay))b-=e.amount||0;
+  return r2(b);
+}
+function lastPayDate(sid){let l=null;for(const p of D.payments)if(p.sellerId===sid&&paid(p)>0&&(!l||p.date>l))l=p.date;return l}
+
+/* ---------- navigation ---------- */
+const ICONS={
+ daily:'<path d="M4 5h16v14H4z M4 9h16 M9 3v4 M15 3v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+ collect:'<path d="M3 7h18v10H3z M12 12m-2.5 0a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0 -5 0" fill="none" stroke="currentColor" stroke-width="2"/>',
+ sellers:'<path d="M9 11a3.5 3.5 0 1 0 0-7a3.5 3.5 0 0 0 0 7z M2.5 20c.5-4 3.5-6 6.5-6s6 2 6.5 6 M16 4.5a3.5 3.5 0 0 1 0 6.5 M18 14c2 .8 3.2 2.8 3.5 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+ reports:'<path d="M5 20V10 M12 20V4 M19 20v-7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/>',
+ more:'<path d="M12 8.5a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z M12 2v3 M12 19v3 M2 12h3 M19 12h3 M4.9 4.9l2.1 2.1 M17 17l2.1 2.1 M4.9 19.1L7 17 M17 7l2.1-2.1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>'
+};
+const TABS=[['daily','Daily'],['collect','Collect'],['sellers','Sellers'],['reports','Reports'],['more','Settings']];
+const ST={tab:'daily',date:today(),cdate:addDays(today(),-1),q:'',rtab:'daily',rdate:today(),rfrom:monthStart(today()),rto:today()};
+function renderNav(){$('#nav').innerHTML=TABS.map(([k,l])=>`<button class="${ST.tab===k?'on':''}" onclick="go('${k}')"><svg viewBox="0 0 24 24">${ICONS[k]}</svg>${l}</button>`).join('')}
+function go(t){ST.tab=t;render();window.scrollTo(0,0)}
+function setHeader(t,s){$('#hTitle').textContent=t;$('#hSub').textContent=s||D.settings.bizName||''}
+function render(){renderNav();({daily:vDaily,collect:vCollect,sellers:vSellers,reports:vReports,more:vMore})[ST.tab]();fixSticky()}
+function fixSticky(){const hh=$('header').offsetHeight;const r=document.documentElement;r.style.setProperty('--hh',hh+'px');const st=$('.stick');r.style.scrollPaddingTop=(hh+(st&&getComputedStyle(st).position==='sticky'?st.offsetHeight:0)+8)+'px'}
+window.addEventListener('resize',()=>fixSticky());
+function backupBanner(){
+  if(!D.sellers.length)return '';
+  const lb=D.settings.lastBackup;const n=lb?daysBetween(lb.slice(0,10),today()):999;
+  if(n<7)return '';
+  return `<div class="banner">⚠ ${lb?'Last backup was '+n+' days ago.':'No backup taken yet.'}<span class="sp"></span><button class="btn sm" onclick="exportBackup()">Backup now</button></div>`;
+}
+function dateBar(key,fn,yest){return `<div class="datebar"><button class="btn icon" onclick="ST.${key}=addDays(ST.${key},-1);${fn}()">‹</button><input type="date" value="${ST[key]}" onchange="if(this.value){ST.${key}=this.value;${fn}()}"><button class="btn icon" onclick="ST.${key}=addDays(ST.${key},1);${fn}()">›</button><button class="btn sm sec" onclick="ST.${key}=${yest?'addDays(today(),-1)':'today()'};${fn}()">${yest?'Yesterday':'Today'}</button></div>`}
+function noSellers(){return `<div class="card empty">No sellers yet.<br><br><button class="btn" onclick="go('sellers');editSeller()">+ Add first seller</button></div>`}
+function searchBox(fn){return `<input type="search" placeholder="Search seller…" value="${esc(ST.q)}" oninput="ST.q=this.value;${fn}()" style="margin-bottom:10px">`}
+const match=s=>!ST.q||(s.name+' '+(s.area||'')+' '+(s.phone||'')).toLowerCase().includes(ST.q.toLowerCase());
+
+/* ---------- DAILY (issue / return) ---------- */
+function vDaily(){
+  setHeader('Daily Tickets',fmtD(ST.date)+' · '+dayName(ST.date));
+  const ss=activeSellers();
+  let h=backupBanner();
+  if(!ss.length){$('#view').innerHTML=h+dateBar('date','vDaily')+noSellers();return}
+  h+=`<div class="stick">`+dateBar('date','vDaily')+`<div class="stats" id="dStats"></div>`+searchBox('dailyList')+`</div><div id="dList"></div>`;
+  $('#view').innerHTML=h;dailyStats();dailyList();
+}
+function dailyStats(){
+  const is=D.issues.filter(i=>i.date===ST.date);
+  let c=0,d=0;for(const i of is){c+=sold(i);d+=due(i)}
+  const n=activeSellers().filter(s=>issueOf(s.id,ST.date)).length,t=activeSellers().length;
+  $('#dStats').innerHTML=`<div class="stat"><b>${intf(c)}</b><span>Tickets sold · ${n}/${t} sellers</span></div><div class="stat hl"><b>${money(d)}</b><span>Net due from sellers</span></div>`;
+}
+function dailyList(){
+  const ss=activeSellers().filter(match);
+  $('#dList').innerHTML=ss.length?`<div class="g2">${ss.map(s=>{const i=issueOf(s.id,ST.date)||{};
+    return `<div class="ent sm ${i.id?'done':''}" id="e${s.id}"><div class="nm">${esc(s.name)}</div><div class="mu">Comm. ${m0(i.id?i.comm:s.comm)}</div>
+    <input class="num" inputmode="numeric" placeholder="Sold" value="${i.id?sold(i):''}" onchange="setSold(${s.id},this.value)" style="margin-top:6px">
+    <div class="mu" id="r${s.id}" style="text-align:right;margin-top:4px">${resLine(i)}</div></div>`}).join('')}</div>`:'<div class="empty">No match</div>';
+}
+function resLine(i){return i.id?`Due <b style="color:var(--tx)">${money(due(i))}</b>`:'&nbsp;'}
+function setSold(sid,v){
+  const n=numv(v);let i=issueOf(sid,ST.date);const s=seller(sid);
+  if(n!==null&&(n<0||!Number.isInteger(n))){toast('Enter a whole number');dailyList();return}
+  if(n===null){if(i)D.issues=D.issues.filter(x=>x!==i)}
+  else{if(!i){i={id:nid(),sellerId:sid,date:ST.date,comm:+s.comm||0,price:D.settings.price};D.issues.push(i)}i.sold=n;delete i.issued;delete i.returned}
+  save();const cur=issueOf(sid,ST.date);$('#r'+sid).innerHTML=resLine(cur||{});$('#e'+sid).classList.toggle('done',!!cur);dailyStats();
+}
+
+/* ---------- COLLECT (payments) ---------- */
+function vCollect(){
+  setHeader('Collect Payments','For tickets of '+fmtD(ST.cdate)+' · '+dayName(ST.cdate));
+  const ss=activeSellers();
+  let h=backupBanner();
+  if(!ss.length){$('#view').innerHTML=h+dateBar('cdate','vCollect',1)+noSellers();return}
+  h+=`<div class="stick">`+dateBar('cdate','vCollect',1)+`<div class="stats" id="cStats"></div>`+searchBox('collectList')+`</div><div class="mu" style="margin:-4px 0 8px">Select the date the tickets were <b>sold</b> (opens on yesterday). “Owes” = this day's tickets + any old credit.</div><div id="cList"></div>`;
+  $('#view').innerHTML=h;collectStats();collectList();
+}
+function owesBefore(sid,d){return balance(sid,d,addDays(d,-1))}
+function collectStats(){
+  const ps=D.payments.filter(p=>p.date===ST.cdate);let c=0,w=0,x=0;for(const p of ps){c+=p.cash||0;w+=p.win||0}for(const e of D.expenses)if(e.date===ST.cdate)x+=e.amount||0;
+  let ow=0;for(const s of activeSellers())ow+=Math.max(0,owesBefore(s.id,ST.cdate));
+  $('#cStats').innerHTML=`<div class="stat"><b>${money(c)}</b><span>Cash received</span></div><div class="stat"><b>${money(w)}</b><span>Win tickets received</span></div><div class="stat hl"><b>${money(c+w)}</b><span>Total collected</span></div><div class="stat ${ow-(c+w+x)>0?'warn':''}"><b>${money(ow-(c+w+x))}</b><span>Still to collect</span></div>${x?`<div class="stat"><b>${money(x)}</b><span>Expenses</span></div>`:''}`;
+}
+function collectList(){
+  const ss=activeSellers().filter(match);
+  $('#cList').innerHTML=ss.map(s=>{const p=payOf(s.id,ST.cdate)||{};const ow=owesBefore(s.id,ST.cdate);const ex=expSum(s.id,ST.cdate);const after=r2(ow-paid(p)-ex);
+    return `<div class="ent ${p.id||ex?'done':''}" id="c${s.id}"><div class="row"><span class="nm">${esc(s.name)}</span><span class="sp"></span><span class="mu">Owes</span>&nbsp;<b class="${ow>0?'pos':''}">${money(ow)}</b></div>
+    <div class="grid"><div><label>Cash</label><input class="num" inputmode="decimal" value="${p.cash||''}" onchange="setPay(${s.id},'cash',this.value)"></div>
+    <div><label>Win tickets (Rs.)</label><input class="num" inputmode="decimal" value="${p.win||''}" onchange="setPay(${s.id},'win',this.value)"></div></div>
+    <div class="res" style="align-items:center"><button class="btn sm sec" onclick="expModal(${s.id})">+ Expense</button>${ex?`<a href="#" onclick="expModal(${s.id});return false">Expenses: <b>${money(ex)}</b></a>`:''}</div>
+    <div class="res"><span class="mu">${ow>0?`<a href="#" onclick="fillFull(${s.id});return false">Paid in full</a>`:''}</span><span id="ca${s.id}">Balance after: <b class="${after>0?'pos':after<0?'neg':''}">${money(after)}</b></span></div></div>`}).join('')||'<div class="empty">No match</div>';
+}
+function setPay(sid,f,v){
+  const n=numv(v);if(n!==null&&n<0){toast('Cannot be negative');return}
+  let p=payOf(sid,ST.cdate);
+  if(!p){if(!n)return;p={id:nid(),sellerId:sid,date:ST.cdate,cash:0,win:0};D.payments.push(p)}
+  p[f]=n||0;if(!p.cash&&!p.win)D.payments=D.payments.filter(x=>x!==p);
+  save();const ow=owesBefore(sid,ST.cdate);const after=r2(ow-paid(payOf(sid,ST.cdate)||{})-expSum(sid,ST.cdate));
+  $('#ca'+sid).innerHTML=`Balance after: <b class="${after>0?'pos':after<0?'neg':''}">${money(after)}</b>`;
+  $('#c'+sid).classList.toggle('done',!!payOf(sid,ST.cdate)||expSum(sid,ST.cdate)>0);collectStats();
+}
+function fillFull(sid){const ow=owesBefore(sid,ST.cdate);const p=payOf(sid,ST.cdate)||{};const cash=r2(ow-(p.win||0)-expSum(sid,ST.cdate));if(cash<0)return;setPay(sid,'cash',cash);collectList()}
+
+/* expenses */
+function expModal(sid){
+  const s=seller(sid);const ex=expsOf(sid,ST.cdate);
+  modal(`<h2>Expenses – ${esc(s.name)}</h2><div class="mu">${fmtD(ST.cdate)} · deducted from this seller's balance</div>
+  ${ex.length?`<div class="card list" style="margin-top:10px">${ex.map(e=>`<div class="it"><div class="sp">${esc(e.reason)}</div><b>${money(e.amount)}</b><button class="btn sm sec" onclick="delExp(${e.id},${sid})">✕</button></div>`).join('')}<div class="it"><b class="sp">Total</b><b>${money(expSum(sid,ST.cdate))}</b><span style="width:38px"></span></div></div>`:''}
+  <label>Reason *</label><input id="xReason" placeholder="e.g. Bus fare, Phone reload">
+  <label>Amount (Rs.) *</label><input id="xAmt" class="num" inputmode="decimal">
+  <div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn sec" onclick="closeModal();collectStats();collectList()">Close</button><button class="btn" onclick="saveExp(${sid})">Save</button></div>`);
+  setTimeout(()=>{const f=$('#xReason');f&&f.focus()},50);
+}
+function saveExp(sid){
+  const reason=$('#xReason').value.trim(),amt=numv($('#xAmt').value);
+  if(!reason){toast('Enter a reason');return}if(amt===null||amt<=0){toast('Enter a valid amount');return}
+  D.expenses.push({id:nid(),sellerId:sid,date:ST.cdate,reason,amount:r2(amt)});save();toast('Expense saved');
+  closeModal();collectStats();collectList();
+}
+function delExp(id,sid){if(!confirm('Delete this expense?'))return;D.expenses=D.expenses.filter(e=>e.id!==id);save();expModal(sid)}
+
+/* ---------- SELLERS ---------- */
+function vSellers(){
+  setHeader('Sellers',D.sellers.length+' sellers');
+  let h=`<div class="row" style="margin-bottom:10px"><input type="search" placeholder="Search seller…" value="${esc(ST.q)}" oninput="ST.q=this.value;sellerList()"><button class="btn" onclick="editSeller()">+ Add</button></div><div class="card list" id="sList"></div>`;
+  $('#view').innerHTML=h;sellerList();
+}
+function sellerList(){
+  const ss=D.sellers.filter(match).sort((a,b)=>(b.active!==false)-(a.active!==false)||a.name.localeCompare(b.name));
+  let tot=0;
+  const rows=ss.map(s=>{const b=balance(s.id);tot+=b;return `<div class="it" onclick="statement(${s.id})"><div class="sp"><div style="font-weight:600">${esc(s.name)} ${s.active===false?'<span class="pill">inactive</span>':''}</div><div class="mu">${[s.area,s.phone,'Comm '+m0(s.comm)].filter(Boolean).map(esc).join(' · ')}</div></div><div style="text-align:right"><div class="${b>0?'pos':b<0?'neg':''}">${money(b)}</div><div class="mu">${b>0?'owes':b<0?'advance':'clear'}</div></div></div>`}).join('');
+  $('#sList').innerHTML=rows?rows+`<div class="it"><b class="sp">Total outstanding</b><b>${money(tot)}</b></div>`:`<div class="empty">No sellers.${D.sellers.length?'':' Tap “+ Add”.'}</div>`;
+}
+function modal(html){$('#modalRoot').innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">${html}</div></div>`}
+function closeModal(){$('#modalRoot').innerHTML=''}
+function editSeller(id){
+  const s=id?seller(id):{name:'',phone:'',area:'',comm:'',opening:'',active:true};
+  modal(`<h2>${id?'Edit seller':'New seller'}</h2>
+  <label>Name *</label><input id="fName" value="${esc(s.name)}">
+  <label>Phone</label><input id="fPhone" inputmode="tel" value="${esc(s.phone)}">
+  <label>Area</label><input id="fArea" value="${esc(s.area)}">
+  <label>Commission per ticket (Rs.) *</label><input id="fComm" class="num" inputmode="decimal" value="${s.comm}" placeholder="e.g. 6.5">
+  <label>Opening balance (old credit, Rs.)</label><input id="fOpen" class="num" inputmode="decimal" value="${s.opening||''}" placeholder="0">
+  ${id?`<label><input type="checkbox" id="fAct" style="width:auto" ${s.active!==false?'checked':''}> Active</label>`:''}
+  <div class="mu" style="margin-top:6px">Ticket price is Rs. ${m0(D.settings.price)}. Seller pays Rs. ${m0(D.settings.price)} − commission for each sold ticket. Changing commission only affects new entries.</div>
+  <div class="row" style="margin-top:14px">${id?`<button class="btn red sm" onclick="delSeller(${id})">Delete</button>`:''}<span class="sp"></span><button class="btn sec" onclick="closeModal()">Cancel</button><button class="btn" onclick="saveSeller(${id||0})">Save</button></div>`);
+  setTimeout(()=>{const f=$('#fName');f&&f.focus()},50);
+}
+function saveSeller(id){
+  const name=$('#fName').value.trim(),comm=numv($('#fComm').value),op=numv($('#fOpen').value)||0;
+  if(!name){toast('Enter a name');return}if(comm===null||comm<0||comm>=D.settings.price){toast('Enter a valid commission');return}
+  if(D.sellers.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase())){toast('A seller with this name exists');return}
+  if(id){const s=seller(id);Object.assign(s,{name,phone:$('#fPhone').value.trim(),area:$('#fArea').value.trim(),comm,opening:op,active:$('#fAct').checked})}
+  else D.sellers.push({id:nid(),name,phone:$('#fPhone').value.trim(),area:$('#fArea').value.trim(),comm,opening:op,active:true,created:today()});
+  save();closeModal();toast('Saved');render();
+}
+function delSeller(id){
+  const n=D.issues.filter(i=>i.sellerId===id).length+D.payments.filter(p=>p.sellerId===id).length;
+  if(n){alertModal('This seller has '+n+' records. Mark as inactive instead (untick “Active”) so the history is kept.');return}
+  if(!confirm('Delete this seller?'))return;D.sellers=D.sellers.filter(s=>s.id!==id);save();closeModal();render();
+}
+function alertModal(m){modal(`<p>${esc(m)}</p><div class="row"><span class="sp"></span><button class="btn" onclick="closeModal()">OK</button></div>`)}
+
+/* statement */
+let STM={id:0,from:'',to:''};
+function statement(id){STM={id,from:monthStart(today()),to:today()};renderStatement()}
+function ledger(id,from,to){
+  const s=seller(id);
+  const bf=r2((+s.opening||0)+D.issues.filter(i=>i.sellerId===id&&i.date<from).reduce((a,i)=>a+due(i),0)-D.payments.filter(p=>p.sellerId===id&&p.date<from).reduce((a,p)=>a+paid(p),0)-D.expenses.filter(e=>e.sellerId===id&&e.date<from).reduce((a,e)=>a+(e.amount||0),0));
+  const dates=new Set();D.expenses.forEach(e=>{if(e.sellerId===id&&e.date>=from&&e.date<=to)dates.add(e.date)});D.issues.forEach(i=>{if(i.sellerId===id&&i.date>=from&&i.date<=to)dates.add(i.date)});D.payments.forEach(p=>{if(p.sellerId===id&&p.date>=from&&p.date<=to)dates.add(p.date)});
+  let bal=bf;const rows=[...dates].sort().map(d=>{const i=issueOf(id,d)||{},p=payOf(id,d)||{};const du=i.id?due(i):0,ex=expSum(id,d),pd=paid(p)+ex;bal=r2(bal+du-pd);return{d,sold:i.id?sold(i):0,due:du,cash:p.cash||0,win:p.win||0,exp:ex,bal}});
+  return{bf,rows,close:bal};
+}
+function renderStatement(){
+  const s=seller(STM.id);const L=ledger(STM.id,STM.from,STM.to);
+  let T={sold:0,due:0,cash:0,win:0,exp:0};L.rows.forEach(r=>{T.sold+=r.sold;T.due+=r.due;T.cash+=r.cash;T.win+=r.win;T.exp+=r.exp});
+  modal(`<div class="row"><h2 class="sp">${esc(s.name)}</h2><button class="btn sm sec" onclick="editSeller(${s.id})">Edit</button></div>
+  <div class="mu">${esc(s.phone||'')} ${esc(s.area||'')} · Commission ${m0(s.comm)}/ticket</div>
+  <div class="stats" style="margin-top:10px"><div class="stat ${balance(s.id)>0?'warn':'hl'}"><b>${money(balance(s.id))}</b><span>Current balance</span></div><div class="stat"><b>${fmtD(lastPayDate(s.id))}</b><span>Last payment</span></div></div>
+  <div class="row"><div class="sp"><label>From</label><input type="date" value="${STM.from}" onchange="STM.from=this.value;renderStatement()"></div><div class="sp"><label>To</label><input type="date" value="${STM.to}" onchange="STM.to=this.value;renderStatement()"></div></div>
+  <div class="tw" style="margin-top:10px"><table><thead><tr><th>Date</th><th>Sold</th><th>Due</th><th>Cash</th><th>Win</th><th>Exp</th><th>Balance</th></tr></thead>
+  <tbody><tr><td colspan="6" class="mu">Brought forward</td><td>${m0(L.bf)}</td></tr>${L.rows.map(r=>`<tr><td>${r.d.slice(5)}</td><td>${r.sold||''}</td><td>${r.due?m0(r.due):''}</td><td>${r.cash?m0(r.cash):''}</td><td>${r.win?m0(r.win):''}</td><td>${r.exp?m0(r.exp):''}</td><td>${m0(r.bal)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>Total</td><td></td><td></td><td>${intf(T.sold)}</td><td>${m0(T.due)}</td><td>${m0(T.cash)}</td><td>${m0(T.win)}</td><td>${m0(T.exp)}</td><td>${m0(L.close)}</td></tr></tfoot></table></div>
+  <div class="row" style="margin-top:14px"><button class="btn sec" onclick="shareStatement()">Share (WhatsApp)</button><span class="sp"></span><button class="btn" onclick="closeModal()">Close</button></div>`);
+}
+function shareStatement(){
+  const s=seller(STM.id);const L=ledger(STM.id,STM.from,STM.to);
+  let t=`*${D.settings.bizName||'Lottery'} – Statement*\n${s.name}\n${fmtD(STM.from)} to ${fmtD(STM.to)}\n\nBrought forward: ${money(L.bf)}\n`;
+  L.rows.forEach(r=>{t+=`${r.d.slice(5)}: sold ${r.sold}, due ${m0(r.due)}${r.cash||r.win?`, paid ${m0(r.cash+r.win)}`:''}${r.exp?`, expenses ${m0(r.exp)}`:''} → ${m0(r.bal)}\n`});
+  t+=`\n*Balance: ${money(L.close)}*`;
+  shareText(t,s.phone);
+}
+function shareText(t,phone){
+  if(window.AndroidBridge&&AndroidBridge.shareText){AndroidBridge.shareText(t);return}
+  let ph=(phone||'').replace(/\D/g,'');if(ph.startsWith('0'))ph='94'+ph.slice(1);
+  window.open('https://wa.me/'+(ph||'')+'?text='+encodeURIComponent(t),'_blank');
+}
+
+/* ---------- REPORTS ---------- */
+function vReports(){
+  setHeader('Reports');
+  const tabs=[['daily','Daily'],['days','Day by day'],['period','Monthly / Period'],['out','Outstanding']];
+  let h=`<div class="tabs">${tabs.map(([k,l])=>`<button class="${ST.rtab===k?'on':''}" onclick="ST.rtab='${k}';vReports()">${l}</button>`).join('')}</div><div id="rBody"></div>`;
+  $('#view').innerHTML=h;({daily:rDaily,days:rDays,period:rPeriod,out:rOut})[ST.rtab]();
+}
+function summary(from,to){
+  const S={iss:0,ret:0,sold:0,gross:0,comm:0,due:0,cash:0,win:0,exp:0,per:{}};
+  const P=id=>S.per[id]||(S.per[id]={iss:0,ret:0,sold:0,due:0,cash:0,win:0,exp:0});
+  D.issues.forEach(i=>{if(i.date>=from&&i.date<=to){const p=P(i.sellerId);S.sold+=sold(i);S.gross+=sold(i)*(i.price??D.settings.price);S.comm+=commAmt(i);S.due+=due(i);p.iss+=i.issued||0;p.ret+=i.returned||0;p.sold+=sold(i);p.due+=due(i)}});
+  D.payments.forEach(x=>{if(x.date>=from&&x.date<=to){const p=P(x.sellerId);S.cash+=x.cash||0;S.win+=x.win||0;p.cash+=x.cash||0;p.win+=x.win||0}});
+  D.expenses.forEach(e=>{if(e.date>=from&&e.date<=to){const p=P(e.sellerId);S.exp+=e.amount||0;p.exp+=e.amount||0}});
+  return S;
+}
+function sumStats(S){return `<div class="stats"><div class="stat"><b>${intf(S.sold)}</b><span>Tickets sold</span></div><div class="stat"><b>${money(S.gross)}</b><span>Sales value (sold × price)</span></div><div class="stat"><b>${money(S.comm)}</b><span>Seller commission</span></div><div class="stat hl"><b>${money(S.due)}</b><span>Net due from sellers</span></div><div class="stat"><b>${money(S.cash)}</b><span>Cash received</span></div><div class="stat"><b>${money(S.win)}</b><span>Win tickets received</span></div><div class="stat"><b>${money(S.exp)}</b><span>Expenses</span></div><div class="stat"><b>${money(S.cash+S.win+S.exp)}</b><span>Total settled</span></div></div>`}
+function rDaily(){
+  const d=ST.rdate;const S=summary(d,d);
+  let h=dateBar('rdate','rDaily')+`<div class="mu" style="margin-bottom:8px">${dayName(d)}</div>`+sumStats(S);
+  const ids=Object.keys(S.per).map(Number).sort((a,b)=>seller(a).name.localeCompare(seller(b).name));
+  h+=ids.length?`<div class="tw card" style="padding:0"><table><thead><tr><th>Seller</th><th>Sold</th><th>Due</th><th>Cash</th><th>Win</th><th>Exp</th></tr></thead><tbody>${ids.map(id=>{const p=S.per[id];return `<tr><td>${esc(seller(id).name)}</td><td>${p.sold}</td><td>${m0(p.due)}</td><td>${m0(p.cash)}</td><td>${m0(p.win)}</td><td>${m0(p.exp)}</td></tr>`}).join('')}</tbody><tfoot><tr><td>Total</td><td>${S.sold}</td><td>${m0(S.due)}</td><td>${m0(S.cash)}</td><td>${m0(S.win)}</td><td>${m0(S.exp)}</td></tr></tfoot></table></div>`:'<div class="empty">No entries on this day</div>';
+  h+=`<div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn sec sm" onclick="shareDaily()">Share summary</button></div>`;
+  $('#rBody').innerHTML=h;
+}
+function shareDaily(){const d=ST.rdate,S=summary(d,d);shareText(`*${D.settings.bizName||'Lottery'} – ${fmtD(d)}*\nTickets sold: ${S.sold}\nNet due: ${money(S.due)}\nCash: ${money(S.cash)}\nWin tickets: ${money(S.win)}\nExpenses: ${money(S.exp)}`)}
+
+/* day-by-day summary */
+function daysData(from,to){
+  let credit=0;const prev=addDays(from,-1);for(const sl of D.sellers)credit+=balance(sl.id,prev,prev);credit=r2(credit);
+  const by={};const B=d=>by[d]||(by[d]={sold:0,sale:0,cash:0,win:0,exp:0});
+  D.issues.forEach(i=>{if(i.date>=from&&i.date<=to){const x=B(i.date);x.sold+=sold(i);x.sale+=due(i)}});
+  D.payments.forEach(p=>{if(p.date>=from&&p.date<=to){const x=B(p.date);x.cash+=p.cash||0;x.win+=p.win||0}});
+  D.expenses.forEach(e=>{if(e.date>=from&&e.date<=to)B(e.date).exp+=e.amount||0});
+  const rows=[];const T={sold:0,sale:0,cash:0,win:0,exp:0,total:0};const open=credit;
+  for(let d=from;d<=to;d=addDays(d,1)){const x=by[d]||{sold:0,sale:0,cash:0,win:0,exp:0};const total=r2(x.cash+x.win+x.exp);credit=r2(credit+x.sale-total);
+    for(const k of ['sold','sale','cash','win','exp'])T[k]+=x[k];T.total+=total;
+    if(by[d])rows.push(Object.assign({d,total,credit},x));
+    if(rows.length>400)break;}
+  return{rows,T,open,close:credit};
+}
+function rDays(){
+  const f=ST.rfrom,t=ST.rto;
+  let h=`<div class="row" style="margin-bottom:6px"><div class="sp"><label>From</label><input type="date" value="${f}" onchange="ST.rfrom=this.value;rDays()"></div><div class="sp"><label>To</label><input type="date" value="${t}" onchange="ST.rto=this.value;rDays()"></div></div>
+  <div class="tabs"><button onclick="ST.rfrom=monthStart(today());ST.rto=today();rDays()">This month</button><button onclick="const p=addDays(monthStart(today()),-1);ST.rfrom=monthStart(p);ST.rto=p;rDays()">Last month</button><button onclick="ST.rfrom=addDays(today(),-6);ST.rto=today();rDays()">Last 7 days</button></div>`;
+  if(f>t){$('#rBody').innerHTML=h+'<div class="empty">“From” date is after “To” date</div>';return}
+  const R=daysData(f,t);
+  h+=`<div class="stats"><div class="stat"><b>${money(R.T.sale)}</b><span>Sale (${intf(R.T.sold)} tickets, net)</span></div><div class="stat hl"><b>${money(R.T.total)}</b><span>Total received</span></div><div class="stat"><b>${money(R.open)}</b><span>Credit at start</span></div><div class="stat ${R.close>0?'warn':''}"><b>${money(R.close)}</b><span>Credit at end</span></div></div>`;
+  h+=R.rows.length?`<div class="tw card" style="padding:0"><table class="cmp"><thead><tr><th>Date</th><th>Tkts</th><th>Sale</th><th>Cash</th><th>Win</th><th>Exp</th><th>Total</th><th>Credit</th></tr></thead><tbody>
+  <tr><td colspan="7" class="mu">Credit brought forward</td><td>${m0(R.open)}</td></tr>
+  ${R.rows.map(r=>`<tr><td>${r.d.slice(5)} </td><td>${intf(r.sold)}</td><td>${m0(r.sale)}</td><td>${m0(r.cash)}</td><td>${m0(r.win)}</td><td>${m0(r.exp)}</td><td><b>${m0(r.total)}</b></td><td class="${r.credit>0?'pos':''}">${m0(r.credit)}</td></tr>`).join('')}</tbody>
+  <tfoot><tr><td>Total</td><td>${intf(R.T.sold)}</td><td>${m0(R.T.sale)}</td><td>${m0(R.T.cash)}</td><td>${m0(R.T.win)}</td><td>${m0(R.T.exp)}</td><td>${m0(R.T.total)}</td><td>${m0(R.close)}</td></tr></tfoot></table></div>
+  <div class="mu" style="margin:6px 2px">Tkts = tickets sold that day. Sale = tickets sold × (price − commission). Cash / Win / Exp = payments entered for that day's tickets. Total = cash + win + expenses. Credit = total amount all sellers owe at the end of that day.</div>
+  <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn sec sm" onclick="shareDays()">Share</button><button class="btn sec sm" onclick="csvDays()">Export CSV</button></div>`:'<div class="empty">No entries in this period</div>';
+  $('#rBody').innerHTML=h;
+}
+function shareDays(){const R=daysData(ST.rfrom,ST.rto);let t=`*${D.settings.bizName||'Lottery'} – Day by day*\n${fmtD(ST.rfrom)} to ${fmtD(ST.rto)}\nCredit b/f: ${m0(R.open)}\n\n`;
+  R.rows.forEach(r=>{t+=`${r.d.slice(5)}: Tickets ${r.sold} | Sale ${m0(r.sale)} | Cash ${m0(r.cash)} | Win ${m0(r.win)} | Exp ${m0(r.exp)} | Total ${m0(r.total)} | Credit ${m0(r.credit)}\n`});
+  t+=`\n*Total sale: ${money(R.T.sale)}*\n*Total received: ${money(R.T.total)}*\n*Credit now: ${money(R.close)}*`;shareText(t)}
+function csvDays(){const R=daysData(ST.rfrom,ST.rto);const rows=[['Date','Tickets sold','Sale','Cash','Win tickets','Expenses','Total','Credit'],['Brought forward','','','','','','',R.open]];
+  R.rows.forEach(r=>rows.push([r.d,r.sold,r2(r.sale),r2(r.cash),r2(r.win),r2(r.exp),r.total,r.credit]));rows.push(['Total',R.T.sold,r2(R.T.sale),r2(R.T.cash),r2(R.T.win),r2(R.T.exp),r2(R.T.total),R.close]);
+  const r=saveFile('day-by-day-'+ST.rfrom+'-to-'+ST.rto+'.csv','﻿'+rows.map(x=>x.map(v=>'"'+String(v).replace(/"/g,'""')+'"').join(',')).join('\n'),'text/csv');
+  if(r==='picker'){pendingSave='csv';return}toast('CSV saved')}
+function rPeriod(){
+  const f=ST.rfrom,t=ST.rto;const S=summary(f,t);
+  let h=`<div class="row" style="margin-bottom:6px"><div class="sp"><label>From</label><input type="date" value="${f}" onchange="ST.rfrom=this.value;rPeriod()"></div><div class="sp"><label>To</label><input type="date" value="${t}" onchange="ST.rto=this.value;rPeriod()"></div></div>
+  <div class="tabs"><button onclick="ST.rfrom=monthStart(today());ST.rto=today();rPeriod()">This month</button><button onclick="const p=addDays(monthStart(today()),-1);ST.rfrom=monthStart(p);ST.rto=p;rPeriod()">Last month</button><button onclick="ST.rfrom=addDays(today(),-6);ST.rto=today();rPeriod()">Last 7 days</button></div>`+sumStats(S);
+  const ids=D.sellers.map(s=>s.id).filter(id=>S.per[id]||Math.abs(balance(id,t,t))>0.004).sort((a,b)=>seller(a).name.localeCompare(seller(b).name));
+  let cb=0;
+  h+=ids.length?`<div class="tw card" style="padding:0"><table><thead><tr><th>Seller</th><th>Sold</th><th>Due</th><th>Paid</th><th>Closing bal.</th></tr></thead><tbody>${ids.map(id=>{const p=S.per[id]||{sold:0,due:0,cash:0,win:0,exp:0};const b=balance(id,t,t);cb+=b;return `<tr><td>${esc(seller(id).name)}</td><td>${p.sold}</td><td>${m0(p.due)}</td><td>${m0(p.cash+p.win+p.exp)}</td><td class="${b>0?'pos':''}">${m0(b)}</td></tr>`}).join('')}</tbody><tfoot><tr><td>Total</td><td>${S.sold}</td><td>${m0(S.due)}</td><td>${m0(S.cash+S.win+S.exp)}</td><td>${m0(cb)}</td></tr></tfoot></table></div>`:'<div class="empty">No entries in this period</div>';
+  $('#rBody').innerHTML=h;
+}
+function rOut(){
+  const t=today();const rows=D.sellers.map(s=>({s,b:balance(s.id),lp:lastPayDate(s.id)})).filter(r=>r.b>0.004).sort((a,b)=>b.b-a.b);
+  const tot=rows.reduce((a,r)=>a+r.b,0);
+  let h=`<div class="stats"><div class="stat warn"><b>${money(tot)}</b><span>Total outstanding</span></div><div class="stat"><b>${rows.length}</b><span>Sellers owing</span></div></div>`;
+  h+=rows.length?`<div class="card list">${rows.map(r=>{const n=r.lp?daysBetween(r.lp,t):null;return `<div class="it" onclick="statement(${r.s.id})"><div class="sp"><div style="font-weight:600">${esc(r.s.name)}</div><div class="mu">Last paid: ${r.lp?fmtD(r.lp):'never'} ${n!==null&&n>=3?`<span class="pill red">${n} days</span>`:''}</div></div><b class="pos">${money(r.b)}</b></div>`}).join('')}</div>`:'<div class="card empty">Nobody owes money 🎉</div>';
+  $('#rBody').innerHTML=h;
+}
+
+/* ---------- SETTINGS / BACKUP ---------- */
+function vMore(){
+  setHeader('Settings & Backup');
+  const lb=D.settings.lastBackup;
+  $('#view').innerHTML=`<div class="card"><h3 style="margin-top:0">Business</h3>
+  <label>Business name (shown on shared statements)</label><input value="${esc(D.settings.bizName)}" onchange="D.settings.bizName=this.value.trim();save();toast('Saved')">
+  <label>Ticket price (Rs.)</label><input class="num" inputmode="decimal" value="${D.settings.price}" onchange="setPrice(this.value)">
+  <div class="mu" style="margin-top:4px">Price change applies only to new daily entries.</div></div>
+  <div class="card"><h3 style="margin-top:0">Backup</h3>
+  <div class="mu">All data is stored only on this phone. Take a backup regularly and keep the file safe (Google Drive / WhatsApp to yourself).</div>
+  <div class="mu" style="margin:6px 0">Last backup: <b>${lb?fmtD(lb.slice(0,10)):'never'}</b></div>
+  <div class="row" style="flex-wrap:wrap"><button class="btn" onclick="exportBackup()">Export backup</button><button class="btn sec" onclick="$('#impF').click()">Restore backup</button><button class="btn sec" onclick="exportCSV()">Export CSV (Excel)</button></div>
+  <input type="file" id="impF" accept=".json,application/json,text/plain,*/*" style="display:none" onchange="importBackup(this.files[0]);this.value=''"></div>
+  ${updCard()}
+  <div class="card"><h3 style="margin-top:0">Data</h3><div class="mu">${D.sellers.length} sellers · ${D.issues.length} daily entries · ${D.payments.length} payments · ${D.expenses.length} expenses</div>
+  <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn red sm" onclick="wipe()">Delete all data</button></div></div>
+  <div class="mu" style="text-align:center">Lottery Credit Book · v${APP_VER} · works offline</div>`;
+}
+function setPrice(v){const n=numv(v);if(!n||n<=0){toast('Invalid price');vMore();return}D.settings.price=n;save();toast('Saved')}
+function saveFile(name,content,mime){
+  if(window.AndroidBridge&&AndroidBridge.saveFile){return AndroidBridge.saveFile(name,content,mime)}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([content],{type:mime}));a.download=name;document.body.appendChild(a);a.click();setTimeout(()=>{URL.revokeObjectURL(a.href);a.remove()},1000);return 'ok';
+}
+let pendingSave=null;
+function exportBackup(){
+  const prev=D.settings.lastBackup;D.settings.lastBackup=new Date().toISOString();
+  const json=JSON.stringify(D);D.settings.lastBackup=prev;
+  const r=saveFile('lottery-backup-'+today()+'.json',json,'application/json');
+  if(r==='picker'){pendingSave='backup';return}
+  afterBackup();
+}
+function afterBackup(){D.settings.lastBackup=new Date().toISOString();save();toast('Backup file saved');render()}
+window.onFileSaved=function(ok){const k=pendingSave;pendingSave=null;if(!ok){toast('Not saved');return}if(k==='backup')afterBackup();else toast('File saved')};
+window.backPressed=function(){if($('#modalRoot').innerHTML){closeModal();return true}if(ST.tab!=='daily'){go('daily');return true}return false};
+function importBackup(f){
+  if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const o=JSON.parse(rd.result);if(!o||!Array.isArray(o.sellers)||!Array.isArray(o.issues)||!Array.isArray(o.payments))throw 0;
+    if(!confirm(`Restore backup with ${o.sellers.length} sellers, ${o.issues.length} entries, ${o.payments.length} payments?\n\nCurrent data on this phone will be REPLACED.`))return;
+    D=Object.assign(blank(),o);if(!Array.isArray(D.expenses))D.expenses=[];D.settings=Object.assign(blank().settings,o.settings);save();toast('Backup restored');render()}catch(e){alertModal('This is not a valid backup file.')}};rd.readAsText(f);
+}
+function restoreFromText(txt){try{const o=JSON.parse(txt);if(!Array.isArray(o.sellers))throw 0;if(!confirm(`Restore backup with ${o.sellers.length} sellers? Current data will be REPLACED.`))return;D=Object.assign(blank(),o);if(!Array.isArray(D.expenses))D.expenses=[];D.settings=Object.assign(blank().settings,o.settings);save();toast('Backup restored');render()}catch(e){alertModal('This is not a valid backup file.')}}
+function exportCSV(){
+  const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
+  const rows=[['Date','Seller','Type','Sold','Commission/ticket','Due','Cash','Win tickets','Expense','Reason']];
+  D.issues.forEach(i=>rows.push([i.date,seller(i.sellerId)?.name,'Tickets',sold(i),i.comm,due(i),'','']));
+  D.payments.forEach(p=>rows.push([p.date,seller(p.sellerId)?.name,'Payment','','','',p.cash||0,p.win||0,'','']));
+  D.expenses.forEach(e=>rows.push([e.date,seller(e.sellerId)?.name,'Expense','','','','','',e.amount||0,e.reason||'']));
+  rows.splice(1,rows.length,...rows.slice(1).sort((a,b)=>a[0]<b[0]?-1:a[0]>b[0]?1:String(a[1]).localeCompare(b[1])));
+  const r=saveFile('lottery-data-'+today()+'.csv','﻿'+rows.map(r=>r.map(q).join(',')).join('\n'),'text/csv');
+  if(r==='picker'){pendingSave='csv';return}
+  toast('CSV saved');
+}
+function wipe(){if(!confirm('Delete ALL sellers, entries and payments? This cannot be undone.'))return;if(prompt('Type DELETE to confirm')!=='DELETE')return;D=blank();save();render();toast('All data deleted')}
+
+/* ---------- online updates ---------- */
+function verInfo(){try{return NB&&AndroidBridge.versionInfo?JSON.parse(AndroidBridge.versionInfo()):null}catch(e){return null}}
+function updCard(){
+  const v=verInfo();
+  return `<div class="card"><h3 style="margin-top:0">App updates</h3>
+  <div class="mu">Version <b>${APP_VER}</b> (build ${APP_BUILD})${v&&v.active>v.bundled?' · online update':''}</div>
+  <div class="mu" style="margin:4px 0 8px">Updates download automatically when the phone has internet. Your data never leaves this phone.</div>
+  ${v?`<div class="row" style="flex-wrap:wrap"><button class="btn sec" onclick="checkUpd()">Check for updates</button>${v.active>v.bundled?`<button class="btn sec" onclick="rollbackUpd()">Go back to previous version</button>`:''}</div>`:'<div class="mu">(Available in the Android app)</div>'}</div>`;
+}
+function checkUpd(){toast('Checking for updates…');AndroidBridge.checkNow()}
+window.onUpdateStatus=function(m){toast(m)};
+window.onUpdateReady=function(ver,notes){
+  modal(`<h2>Update ready – v${esc(ver)}</h2>${notes?`<div style="white-space:pre-line;margin:6px 0">${esc(notes)}</div>`:''}<div class="mu">Your data stays the same. Restart the app to use the new version.</div>
+  <div class="row" style="margin-top:14px"><span class="sp"></span><button class="btn sec" onclick="closeModal()">Later</button><button class="btn" onclick="AndroidBridge.restart()">Restart now</button></div>`);
+};
+function rollbackUpd(){if(!confirm('Go back to the previous app version? Your data stays the same.'))return;AndroidBridge.rollback()}
+
+render();
+try{window.AndroidBridge&&AndroidBridge.ready&&AndroidBridge.ready()}catch(e){}
+</script>
+</body>
+</html>
