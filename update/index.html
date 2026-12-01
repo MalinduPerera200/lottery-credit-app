@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#14532d">
-<meta name="app-build" content="9">
-<meta name="app-version" content="1.8">
+<meta name="app-build" content="10">
+<meta name="app-version" content="1.9">
 <title>Lottery Credit Book</title>
 <style>
 :root{--g:#14532d;--g2:#166534;--gl:#dcfce7;--bg:#f4f5f2;--card:#fff;--tx:#1c1917;--mu:#6b7280;--bd:#e5e7eb;--red:#b91c1c;--redl:#fee2e2;--amb:#92400e}
@@ -205,7 +205,8 @@ function dailyList(){
 let IM={sid:0,edit:false,q:''};
 function issueModal(sid,edit){
   IM={sid:sid||0,edit:!!edit,q:''};
-  modal(`<div class="row"><h2 class="sp">${edit?'Edit tickets':'Issue tickets'}</h2><span class="mu">${fmtD(ST.date)}</span></div>
+  modal(`<div class="row"><h2 class="sp">${edit?'Edit tickets':'Issue tickets'}</h2>${edit?`<span class="mu">${fmtD(ST.date)}</span>`:''}</div>
+  ${edit?'':`<label>Date</label><div class="datebar" style="margin-bottom:0"><button class="btn icon" onclick="imDate(addDays(ST.date,-1))">‹</button><input type="date" id="imD" value="${ST.date}" onchange="if(this.value)imDate(this.value)"><button class="btn icon" onclick="imDate(addDays(ST.date,1))">›</button><button class="btn sm sec" onclick="imDate(today())">Today</button></div><div class="mu" id="imDay" style="margin-top:3px">${dayName(ST.date)+(ST.date===today()?' (today)':'')}</div>`}
   <div id="imSel"></div><div id="imForm"></div>`);
   imRender();
 }
@@ -229,6 +230,11 @@ function imRender(){
   </div>
   <div class="row" style="margin-top:14px;flex-wrap:wrap">${IM.edit?`<button class="btn red sm" onclick="imDelete()">Delete</button>`:''}<span class="sp"></span><button class="btn sec" onclick="closeModal()">Cancel</button>${IM.edit?'':`<button class="btn sec" onclick="imSave(true)">Issue + next</button>`}<button class="btn" onclick="imSave(false)">${IM.edit?'Save':'Issue'}</button></div>`;
   imCalc();setTimeout(()=>{const f=$('#imN');f&&f.focus()},60);
+}
+function imDate(d){
+  const n=$('#imN'),keep=n?n.value:'';
+  ST.date=d;$('#imD').value=d;$('#imDay').textContent=dayName(d)+(d===today()?' (today)':'');render();
+  if(IM.sid){imRender();const f=$('#imN');if(f){f.value=keep;imCalc()}}else imList();
 }
 function imList(){
   const q=IM.q.toLowerCase();
