@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#14532d">
-<meta name="app-build" content="7">
-<meta name="app-version" content="1.6">
+<meta name="app-build" content="8">
+<meta name="app-version" content="1.7">
 <title>Lottery Credit Book</title>
 <style>
 :root{--g:#14532d;--g2:#166534;--gl:#dcfce7;--bg:#f4f5f2;--card:#fff;--tx:#1c1917;--mu:#6b7280;--bd:#e5e7eb;--red:#b91c1c;--redl:#fee2e2;--amb:#92400e}
@@ -118,7 +118,9 @@ const numv=v=>{v=String(v).trim();if(v==='')return null;const n=parseFloat(v);re
 
 /* ---------- domain ---------- */
 const seller=id=>D.sellers.find(s=>s.id===id);
-const activeSellers=()=>D.sellers.filter(s=>s.active!==false).sort((a,b)=>a.name.localeCompare(b.name));
+const sCmp=(a,b)=>((a.ord??1e9)-(b.ord??1e9))||a.name.localeCompare(b.name);
+const idCmp=(a,b)=>sCmp(seller(a),seller(b));
+const activeSellers=()=>D.sellers.filter(s=>s.active!==false).sort(sCmp);
 function sold(i){return i.sold!=null?i.sold:Math.max(0,(i.issued||0)-(i.returned||0))}
 function due(i){return r2(sold(i)*((i.price??D.settings.price)-(i.comm||0)))}
 function commAmt(i){return r2(sold(i)*(i.comm||0))}
@@ -255,7 +257,7 @@ function vSellers(){
   $('#view').innerHTML=h;sellerList();
 }
 function sellerList(){
-  const ss=D.sellers.filter(match).sort((a,b)=>(b.active!==false)-(a.active!==false)||a.name.localeCompare(b.name));
+  const ss=D.sellers.filter(match).sort((a,b)=>(b.active!==false)-(a.active!==false)||sCmp(a,b));
   let tot=0;
   const rows=ss.map(s=>{const b=balance(s.id);tot+=b;return `<div class="it" onclick="statement(${s.id})"><div class="sp"><div style="font-weight:600">${esc(s.name)} ${s.active===false?'<span class="pill">inactive</span>':''}</div><div class="mu">${[s.area,s.phone,'Comm '+m0(s.comm)].filter(Boolean).map(esc).join(' · ')}</div></div><div style="text-align:right"><div class="${b>0?'pos':b<0?'neg':''}">${money(b)}</div><div class="mu">${b>0?'owes':b<0?'advance':'clear'}</div></div></div>`}).join('');
   $('#sList').innerHTML=rows?rows+`<div class="it"><b class="sp">Total outstanding</b><b>${money(tot)}</b></div>`:`<div class="empty">No sellers.${D.sellers.length?'':' Tap “+ Add”.'}</div>`;
@@ -280,7 +282,7 @@ function saveSeller(id){
   if(!name){toast('Enter a name');return}if(comm===null||comm<0||comm>=D.settings.price){toast('Enter a valid commission');return}
   if(D.sellers.some(x=>x.id!==id&&x.name.toLowerCase()===name.toLowerCase())){toast('A seller with this name exists');return}
   if(id){const s=seller(id);Object.assign(s,{name,phone:$('#fPhone').value.trim(),area:$('#fArea').value.trim(),comm,opening:op,active:$('#fAct').checked})}
-  else D.sellers.push({id:nid(),name,phone:$('#fPhone').value.trim(),area:$('#fArea').value.trim(),comm,opening:op,active:true,created:today()});
+  else D.sellers.push({id:nid(),name,phone:$('#fPhone').value.trim(),area:$('#fArea').value.trim(),comm,opening:op,active:true,created:today(),ord:D.sellers.reduce((m,x)=>Math.max(m,x.ord??-1),-1)+1});
   save();closeModal();toast('Saved');render();
 }
 function delSeller(id){
@@ -344,7 +346,7 @@ function sumStats(S){return `<div class="stats"><div class="stat"><b>${intf(S.so
 function rDaily(){
   const d=ST.rdate;const S=summary(d,d);
   let h=dateBar('rdate','rDaily')+`<div class="mu" style="margin-bottom:8px">${dayName(d)}</div>`+sumStats(S);
-  const ids=Object.keys(S.per).map(Number).sort((a,b)=>seller(a).name.localeCompare(seller(b).name));
+  const ids=Object.keys(S.per).map(Number).sort(idCmp);
   h+=ids.length?`<div class="tw card" style="padding:0"><table><thead><tr><th>Seller</th><th>Sold</th><th>Due</th><th>Cash</th><th>Win</th><th>Exp</th></tr></thead><tbody>${ids.map(id=>{const p=S.per[id];return `<tr><td>${esc(seller(id).name)}</td><td>${p.sold}</td><td>${m0(p.due)}</td><td>${m0(p.cash)}</td><td>${m0(p.win)}</td><td>${m0(p.exp)}</td></tr>`}).join('')}</tbody><tfoot><tr><td>Total</td><td>${S.sold}</td><td>${m0(S.due)}</td><td>${m0(S.cash)}</td><td>${m0(S.win)}</td><td>${m0(S.exp)}</td></tr></tfoot></table></div>`:'<div class="empty">No entries on this day</div>';
   h+=`<div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn sec sm" onclick="shareDaily()">Share summary</button></div>`;
   $('#rBody').innerHTML=h;
@@ -391,7 +393,7 @@ function rPeriod(){
   const f=ST.rfrom,t=ST.rto;const S=summary(f,t);
   let h=`<div class="row" style="margin-bottom:6px"><div class="sp"><label>From</label><input type="date" value="${f}" onchange="ST.rfrom=this.value;rPeriod()"></div><div class="sp"><label>To</label><input type="date" value="${t}" onchange="ST.rto=this.value;rPeriod()"></div></div>
   <div class="tabs"><button onclick="ST.rfrom=monthStart(today());ST.rto=today();rPeriod()">This month</button><button onclick="const p=addDays(monthStart(today()),-1);ST.rfrom=monthStart(p);ST.rto=p;rPeriod()">Last month</button><button onclick="ST.rfrom=addDays(today(),-6);ST.rto=today();rPeriod()">Last 7 days</button></div>`+sumStats(S);
-  const ids=D.sellers.map(s=>s.id).filter(id=>S.per[id]||Math.abs(balance(id,t,t))>0.004).sort((a,b)=>seller(a).name.localeCompare(seller(b).name));
+  const ids=D.sellers.map(s=>s.id).filter(id=>S.per[id]||Math.abs(balance(id,t,t))>0.004).sort(idCmp);
   let cb=0;
   h+=ids.length?`<div class="tw card" style="padding:0"><table><thead><tr><th>Seller</th><th>Sold</th><th>Due</th><th>Paid</th><th>Closing bal.</th></tr></thead><tbody>${ids.map(id=>{const p=S.per[id]||{sold:0,due:0,cash:0,win:0,exp:0};const b=balance(id,t,t);cb+=b;return `<tr><td>${esc(seller(id).name)}</td><td>${p.sold}</td><td>${m0(p.due)}</td><td>${m0(p.cash+p.win+p.exp)}</td><td class="${b>0?'pos':''}">${m0(b)}</td></tr>`}).join('')}</tbody><tfoot><tr><td>Total</td><td>${S.sold}</td><td>${m0(S.due)}</td><td>${m0(S.cash+S.win+S.exp)}</td><td>${m0(cb)}</td></tr></tfoot></table></div>`:'<div class="empty">No entries in this period</div>';
   $('#rBody').innerHTML=h;
@@ -417,6 +419,7 @@ function vMore(){
   <div class="mu" style="margin:6px 0">Last backup: <b>${lb?fmtD(lb.slice(0,10)):'never'}</b></div>
   <div class="row" style="flex-wrap:wrap"><button class="btn" onclick="exportBackup()">Export backup</button><button class="btn sec" onclick="$('#impF').click()">Restore backup</button><button class="btn sec" onclick="exportCSV()">Export CSV (Excel)</button></div>
   <input type="file" id="impF" accept=".json,application/json,text/plain,*/*" style="display:none" onchange="importBackup(this.files[0]);this.value=''"></div>
+  <div class="card"><h3 style="margin-top:0">Seller order</h3><div class="mu">Choose the order sellers appear in on Daily, Collect, Sellers and reports.</div><div class="row" style="margin-top:8px"><button class="btn sec" onclick="orderModal()">Arrange sellers</button></div></div>
   ${updCard()}
   <div class="card"><h3 style="margin-top:0">Data</h3><div class="mu">${D.sellers.length} sellers · ${D.issues.length} daily entries · ${D.payments.length} payments · ${D.expenses.length} expenses</div>
   <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn red sm" onclick="wipe()">Delete all data</button></div></div>
@@ -456,6 +459,28 @@ function exportCSV(){
   toast('CSV saved');
 }
 function wipe(){if(!confirm('Delete ALL sellers, entries and payments? This cannot be undone.'))return;if(prompt('Type DELETE to confirm')!=='DELETE')return;D=blank();save();render();toast('All data deleted')}
+
+/* ---------- seller order ---------- */
+function normOrder(){const l=[...D.sellers].sort((a,b)=>(b.active!==false)-(a.active!==false)||sCmp(a,b));l.forEach((s,i)=>s.ord=i);return l}
+function orderModal(){
+  const l=normOrder();
+  modal(`<div class="row"><h2 class="sp">Arrange sellers</h2><button class="btn sm sec" onclick="sortAZ()">Sort A–Z</button></div>
+  <div class="mu" style="margin-bottom:8px">Use ▲ ▼ to move a seller, or tap a name to move it to a position number. Changes are saved straight away.</div>
+  <div class="card list" style="padding:4px 10px">${l.map((s,i)=>`<div class="it" style="padding:6px 2px"><span class="mu" style="width:22px">${i+1}</span><div class="sp" style="font-weight:600" onclick="moveTo(${s.id})">${esc(s.name)}${s.active===false?' <span class="pill">inactive</span>':''}</div>
+  <button class="btn icon" style="padding:6px 12px;${i===0?'opacity:.3':''}" ${i===0?'disabled':''} onclick="moveSeller(${s.id},-1)">▲</button><button class="btn icon" style="padding:6px 12px;${i===l.length-1?'opacity:.3':''}" ${i===l.length-1?'disabled':''} onclick="moveSeller(${s.id},1)">▼</button></div>`).join('')}</div>
+  <div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" onclick="closeModal()">Done</button></div>`);
+}
+function moveSeller(id,d){
+  const l=normOrder();const i=l.findIndex(s=>s.id===id),j=i+d;if(j<0||j>=l.length)return;
+  [l[i].ord,l[j].ord]=[l[j].ord,l[i].ord];save();
+  const sc=$('.sheet').scrollTop;orderModal();$('.sheet').scrollTop=sc;
+}
+function moveTo(id){
+  const l=normOrder();const i=l.findIndex(s=>s.id===id);const v=prompt(`Move ${l[i].name} to position (1–${l.length}):`,i+1);if(v===null)return;
+  const n=parseInt(v,10);if(!(n>=1&&n<=l.length)){toast('Enter a number from 1 to '+l.length);return}
+  const [x]=l.splice(i,1);l.splice(n-1,0,x);l.forEach((s,k)=>s.ord=k);save();const sc=$('.sheet').scrollTop;orderModal();$('.sheet').scrollTop=sc;
+}
+function sortAZ(){if(!confirm('Sort all sellers A–Z?'))return;[...D.sellers].sort((a,b)=>a.name.localeCompare(b.name)).forEach((s,i)=>s.ord=i);save();orderModal()}
 
 /* ---------- online updates ---------- */
 function verInfo(){try{return NB&&AndroidBridge.versionInfo?JSON.parse(AndroidBridge.versionInfo()):null}catch(e){return null}}
