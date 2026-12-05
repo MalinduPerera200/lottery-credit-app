@@ -4,15 +4,16 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
 <meta name="theme-color" content="#14532d">
-<meta name="app-build" content="11">
-<meta name="app-version" content="2.0">
+<meta name="app-build" content="12">
+<meta name="app-version" content="2.1">
 <title>Lottery Credit Book</title>
 <style>
 :root{--g:#14532d;--g2:#166534;--gl:#dcfce7;--bg:#f4f5f2;--card:#fff;--tx:#1c1917;--mu:#6b7280;--bd:#e5e7eb;--red:#b91c1c;--redl:#fee2e2;--amb:#92400e}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.4 system-ui,-apple-system,Roboto,sans-serif}
 header{position:sticky;top:0;z-index:5;background:var(--g);color:#fff;padding:12px 14px 10px}
-header h1{margin:0;font-size:18px;font-weight:600}
+header{position:sticky}header h1{margin:0;font-size:18px;font-weight:600}
+.syncst{position:absolute;right:12px;top:14px;font-size:12px;background:rgba(255,255,255,.15);padding:3px 9px;border-radius:12px;cursor:pointer}.syncst:empty{display:none}
 header .sub{font-size:12px;opacity:.8}
 main{padding:12px 12px 90px;max-width:760px;margin:0 auto}
 nav{position:fixed;bottom:0;left:0;right:0;z-index:6;display:flex;background:#fff;border-top:1px solid var(--bd)}
@@ -83,7 +84,7 @@ h3{font-size:14px;margin:14px 0 8px}
 </style>
 </head>
 <body>
-<header><h1 id="hTitle">Lottery Credit Book</h1><div class="sub" id="hSub"></div></header>
+<header><h1 id="hTitle">Lottery Credit Book</h1><div class="sub" id="hSub"></div><span id="syncSt" class="syncst" onclick="go('more')"></span></header>
 <main id="view"></main>
 <nav id="nav"></nav>
 <div class="toast" id="toast"></div>
@@ -91,15 +92,16 @@ h3{font-size:14px;margin:14px 0 8px}
 <script>
 'use strict';
 /* ---------- storage ---------- */
-const KEY='lcb_data_v1';
+const KEY=window.GAS_MODE?'lcb_web_v1':'lcb_data_v1';
 const APP_BUILD=+(document.querySelector('meta[name=app-build]')||{}).content||0;
 const APP_VER=(document.querySelector('meta[name=app-version]')||{}).content||'';
-const blank=()=>({settings:{price:40,bizName:'',lastBackup:null},sellers:[],issues:[],payments:[],expenses:[],seq:1});
+const blank=()=>({settings:{price:40,bizName:'',lastBackup:null},sellers:[],issues:[],payments:[],expenses:[],seq:1,meta:{h:{},v:0,pv:0,del:[]},sync:{url:'',key:'',pull:0,last:0,err:''}});
 let D=blank();
-const NB=window.AndroidBridge&&AndroidBridge.store?AndroidBridge:null;
-function load(){try{let s=NB?NB.load():'';if(!s){try{s=localStorage.getItem(KEY)}catch(e){}}if(s){D=Object.assign(blank(),JSON.parse(s));if(!Array.isArray(D.expenses))D.expenses=[];D.settings=Object.assign(blank().settings,D.settings);}}catch(e){console.log('load fail',e)}}
-function save(){const j=JSON.stringify(D);let ok=false;if(NB){try{ok=NB.store(j)}catch(e){}}try{localStorage.setItem(KEY,j);ok=true}catch(e){}if(!ok)toast('Could not save! Storage error');}
-function nid(){return D.seq++}
+const NB=!window.GAS_MODE&&window.AndroidBridge&&AndroidBridge.store?AndroidBridge:null;
+function load(){try{let s=NB?NB.load():'';if(!s){try{s=localStorage.getItem(KEY)}catch(e){}}if(s){D=Object.assign(blank(),JSON.parse(s));if(!Array.isArray(D.expenses))D.expenses=[];D.settings=Object.assign(blank().settings,D.settings);D.meta=Object.assign(blank().meta,D.meta);D.sync=Object.assign(blank().sync,D.sync);}}catch(e){console.log('load fail',e)}}
+function save(){stamp();persist();setSyncSt();syncSoon()}
+function persist(){const j=JSON.stringify(D);let ok=false;if(NB){try{ok=NB.store(j)}catch(e){}}try{localStorage.setItem(KEY,j);ok=true}catch(e){}if(!ok)toast('Could not save! Storage error');}
+let _lastId=0;function nid(){let n=Date.now()*1000+Math.floor(Math.random()*1000);if(n<=_lastId)n=_lastId+1;_lastId=n;return n}
 load();
 try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist()}catch(e){}
 
@@ -161,7 +163,7 @@ function render(){renderNav();({daily:vDaily,collect:vCollect,sellers:vSellers,r
 function fixSticky(){const hh=$('header').offsetHeight;const r=document.documentElement;r.style.setProperty('--hh',hh+'px');const st=$('.stick');r.style.scrollPaddingTop=(hh+(st&&getComputedStyle(st).position==='sticky'?st.offsetHeight:0)+8)+'px'}
 window.addEventListener('resize',()=>fixSticky());
 function backupBanner(){
-  if(!D.sellers.length)return '';
+  if(!D.sellers.length||GAS)return '';if(syncOn()&&D.sync.last&&Date.now()-D.sync.last<7*864e5)return '';
   const lb=D.settings.lastBackup;const n=lb?daysBetween(lb.slice(0,10),today()):999;
   if(n<7)return '';
   return `<div class="banner">⚠ ${lb?'Last backup was '+n+' days ago.':'No backup taken yet.'}<span class="sp"></span><button class="btn sm" onclick="exportBackup()">Backup now</button></div>`;
@@ -383,7 +385,7 @@ function sellerList(){
   $('#sList').innerHTML=rows?rows+`<div class="it"><b class="sp">Total outstanding</b><b>${money(tot)}</b></div>`:`<div class="empty">No sellers.${D.sellers.length?'':' Tap “+ Add”.'}</div>`;
 }
 function modal(html){$('#modalRoot').innerHTML=`<div class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet">${html}</div></div>`}
-function closeModal(){$('#modalRoot').innerHTML=''}
+function closeModal(){$('#modalRoot').innerHTML='';if(needRender){needRender=false;render()}}
 function editSeller(id){
   const s=id?seller(id):{name:'',phone:'',area:'',comm:'',opening:'',active:true};
   modal(`<h2>${id?'Edit seller':'New seller'}</h2>
@@ -530,20 +532,20 @@ function rOut(){
 function vMore(){
   setHeader('Settings & Backup');
   const lb=D.settings.lastBackup;
-  $('#view').innerHTML=`<div class="card"><h3 style="margin-top:0">Business</h3>
+  $('#view').innerHTML=`${syncCard()}<div class="card"><h3 style="margin-top:0">Business</h3>
   <label>Business name (shown on shared statements)</label><input value="${esc(D.settings.bizName)}" onchange="D.settings.bizName=this.value.trim();save();toast('Saved')">
   <label>Ticket price (Rs.)</label><input class="num" inputmode="decimal" value="${D.settings.price}" onchange="setPrice(this.value)">
   <div class="mu" style="margin-top:4px">Price change applies only to new daily entries.</div></div>
   <div class="card"><h3 style="margin-top:0">Backup</h3>
-  <div class="mu">All data is stored only on this phone. Take a backup regularly and keep the file safe (Google Drive / WhatsApp to yourself).</div>
+  <div class="mu">${syncOn()?'Your data is also saved in your Google Sheet. A backup file is an extra copy.':'All data is stored only on this phone. Take a backup regularly and keep the file safe (Google Drive / WhatsApp to yourself).'}</div>
   <div class="mu" style="margin:6px 0">Last backup: <b>${lb?fmtD(lb.slice(0,10)):'never'}</b></div>
   <div class="row" style="flex-wrap:wrap"><button class="btn" onclick="exportBackup()">Export backup</button><button class="btn sec" onclick="$('#impF').click()">Restore backup</button><button class="btn sec" onclick="exportCSV()">Export CSV (Excel)</button></div>
   <input type="file" id="impF" accept=".json,application/json,text/plain,*/*" style="display:none" onchange="importBackup(this.files[0]);this.value=''"></div>
   <div class="card"><h3 style="margin-top:0">Seller order</h3><div class="mu">Choose the order sellers appear in on Daily, Collect, Sellers and reports.</div><div class="row" style="margin-top:8px"><button class="btn sec" onclick="orderModal()">Arrange sellers</button></div></div>
-  ${updCard()}
+  ${GAS?'':updCard()}
   <div class="card"><h3 style="margin-top:0">Data</h3><div class="mu">${D.sellers.length} sellers · ${D.issues.length} daily entries · ${D.payments.length} payments · ${D.expenses.length} expenses</div>
-  <div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn red sm" onclick="wipe()">Delete all data</button></div></div>
-  <div class="mu" style="text-align:center">Lottery Credit Book · v${APP_VER} · works offline</div>`;
+  ${GAS?'':'<div class="row" style="margin-top:8px"><span class="sp"></span><button class="btn red sm" onclick="wipe()">Delete all data</button></div>'}</div>
+  <div class="mu" style="text-align:center">Lottery Credit Book · v${APP_VER} · ${GAS?'web version':'works offline'}</div>`;
 }
 function setPrice(v){const n=numv(v);if(!n||n<=0){toast('Invalid price');vMore();return}D.settings.price=n;save();toast('Saved')}
 function saveFile(name,content,mime){
@@ -553,7 +555,7 @@ function saveFile(name,content,mime){
 let pendingSave=null;
 function exportBackup(){
   const prev=D.settings.lastBackup;D.settings.lastBackup=new Date().toISOString();
-  const json=JSON.stringify(D);D.settings.lastBackup=prev;
+  const o=Object.assign({},D);delete o.sync;delete o.meta;const json=JSON.stringify(o);D.settings.lastBackup=prev;
   const r=saveFile('lottery-backup-'+today()+'.json',json,'application/json');
   if(r==='picker'){pendingSave='backup';return}
   afterBackup();
@@ -564,9 +566,10 @@ window.backPressed=function(){if($('#modalRoot').innerHTML){closeModal();return 
 function importBackup(f){
   if(!f)return;const rd=new FileReader();rd.onload=()=>{try{const o=JSON.parse(rd.result);if(!o||!Array.isArray(o.sellers)||!Array.isArray(o.issues)||!Array.isArray(o.payments))throw 0;
     if(!confirm(`Restore backup with ${o.sellers.length} sellers, ${o.issues.length} entries, ${o.payments.length} payments?\n\nCurrent data on this phone will be REPLACED.`))return;
-    D=Object.assign(blank(),o);if(!Array.isArray(D.expenses))D.expenses=[];D.settings=Object.assign(blank().settings,o.settings);save();toast('Backup restored');render()}catch(e){alertModal('This is not a valid backup file.')}};rd.readAsText(f);
+    restoreObj(o)}catch(e){alertModal('This is not a valid backup file.')}};rd.readAsText(f);
 }
-function restoreFromText(txt){try{const o=JSON.parse(txt);if(!Array.isArray(o.sellers))throw 0;if(!confirm(`Restore backup with ${o.sellers.length} sellers? Current data will be REPLACED.`))return;D=Object.assign(blank(),o);if(!Array.isArray(D.expenses))D.expenses=[];D.settings=Object.assign(blank().settings,o.settings);save();toast('Backup restored');render()}catch(e){alertModal('This is not a valid backup file.')}}
+function restoreObj(o){const keep={meta:D.meta,sync:D.sync};delete o.meta;delete o.sync;D=Object.assign(blank(),o,keep);if(!Array.isArray(D.expenses))D.expenses=[];D.settings=Object.assign(blank().settings,o.settings);save();toast('Backup restored');render()}
+function restoreFromText(txt){try{const o=JSON.parse(txt);if(!Array.isArray(o.sellers))throw 0;if(!confirm(`Restore backup with ${o.sellers.length} sellers? Current data will be REPLACED.`))return;restoreObj(o)}catch(e){alertModal('This is not a valid backup file.')}}
 function exportCSV(){
   const q=v=>'"'+String(v).replace(/"/g,'""')+'"';
   const rows=[['Date','Seller','Type','Sold','Commission/ticket','Due','Cash','Win tickets','Expense','Reason']];
@@ -578,7 +581,7 @@ function exportCSV(){
   if(r==='picker'){pendingSave='csv';return}
   toast('CSV saved');
 }
-function wipe(){if(!confirm('Delete ALL sellers, entries and payments? This cannot be undone.'))return;if(prompt('Type DELETE to confirm')!=='DELETE')return;D=blank();save();render();toast('All data deleted')}
+function wipe(){if(!confirm(syncOn()?'Delete ALL data on this device and disconnect Google Sheet sync? (The Google Sheet keeps its data.)':'Delete ALL sellers, entries and payments? This cannot be undone.'))return;if(prompt('Type DELETE to confirm')!=='DELETE')return;const g=GAS?D.sync:null;D=blank();if(g){D.sync=g;D.sync.pull=0}persist();render();setSyncSt();toast('All data deleted');if(g)syncSoon(300)}
 
 /* ---------- seller order ---------- */
 function normOrder(){const l=[...D.sellers].sort((a,b)=>(b.active!==false)-(a.active!==false)||sCmp(a,b));l.forEach((s,i)=>s.ord=i);return l}
@@ -602,6 +605,110 @@ function moveTo(id){
 }
 function sortAZ(){if(!confirm('Sort all sellers A–Z?'))return;[...D.sellers].sort((a,b)=>a.name.localeCompare(b.name)).forEach((s,i)=>s.ord=i);save();orderModal()}
 
+/* ---------- Google Sheet sync ---------- */
+const GAS=!!window.GAS_MODE;
+const TYPES=['sellers','issues','payments','expenses'];
+function hs(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))|0;return (h>>>0).toString(36)}
+function rh(r){let s='';for(const k of Object.keys(r).sort()){if(k==='u'||k==='v'||k==='s')continue;const v=r[k];if(v===undefined||v===null||v==='')continue;s+=k+'='+JSON.stringify(v)+';'}return hs(s)}
+const setHash=()=>hs(JSON.stringify([+D.settings.price,D.settings.bizName||'']));
+/* mark every new / changed / deleted record so it is sent to the Sheet */
+function stamp(){
+  const M=D.meta,now=Date.now();
+  for(const t of TYPES){const seen=new Set();
+    for(const r of D[t]){const k=t+':'+r.id;seen.add(k);const h=rh(r);if(M.h[k]!==h){M.h[k]=h;r.u=now;r.v=++M.v}}
+    for(const k of Object.keys(M.h))if(k.startsWith(t+':')&&!seen.has(k)){delete M.h[k];M.del.push({t,id:+k.slice(t.length+1),u:now,v:++M.v})}}
+  const sh=setHash();if(M.h.settings!==sh){M.h.settings=sh;D.settings.u=now;D.settings.v=++M.v}
+}
+const syncOn=()=>!!(D.sync.key&&(GAS||D.sync.url));
+let syncing=false,syncAgain=false,syncTimer=null,needRender=false;
+function syncSoon(ms){if(!syncOn())return;clearTimeout(syncTimer);syncTimer=setTimeout(()=>syncNow(false),ms==null?2000:ms)}
+function pendingCount(){const pv=D.meta.pv;let n=D.meta.del.filter(d=>d.v>pv).length;for(const t of TYPES)for(const r of D[t])if((r.v||0)>pv)n++;if((D.settings.v||0)>pv)n++;return n}
+function callApi(req){
+  if(GAS)return new Promise((ok,bad)=>google.script.run.withSuccessHandler(ok).withFailureHandler(e=>bad(new Error(e&&e.message||String(e)))).api(req));
+  const ac=new AbortController();const tm=setTimeout(()=>ac.abort(),45000);
+  return fetch(D.sync.url,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(req),redirect:'follow',signal:ac.signal})
+    .then(r=>r.text().then(t=>{clearTimeout(tm);try{return JSON.parse(t)}catch(e){throw new Error(r.status===200?'Unexpected reply – check the web app URL':'HTTP '+r.status)}}),
+          e=>{clearTimeout(tm);throw new Error(navigator.onLine===false?'No internet':'Cannot reach Google ('+(e.name==='AbortError'?'timeout':e.message)+')')});
+}
+async function syncNow(manual){
+  if(!syncOn())return;if(syncing){syncAgain=true;return}
+  syncing=true;setSyncSt();
+  try{
+    const M=D.meta,top=M.v,push={deleted:M.del.filter(d=>d.v>M.pv)};
+    for(const t of TYPES)push[t]=D[t].filter(r=>(r.v||0)>M.pv);
+    if((D.settings.v||0)>M.pv)push.settings={price:D.settings.price,bizName:D.settings.bizName||'',u:D.settings.u};
+    const res=await callApi({key:D.sync.key,since:D.sync.pull||0,push});
+    if(!res||!res.ok)throw new Error(res&&res.error||'No reply');
+    M.pv=Math.max(M.pv,top);M.del=M.del.filter(d=>d.v>M.pv);
+    const got=applyPull(res);
+    D.sync.pull=res.now;D.sync.last=Date.now();D.sync.err='';persist();
+    if(got){if($('#modalRoot').innerHTML)needRender=true;else render()}
+    if(manual)toast('Synced with Google Sheet');
+  }catch(e){D.sync.err=String(e&&e.message||e);persist();if(manual)toast('Sync failed: '+D.sync.err)}
+  syncing=false;setSyncSt();if(ST.tab==='more'&&!$('#modalRoot').innerHTML&&$('#syncCard'))$('#syncCard').outerHTML=syncCard();
+  if(syncAgain){syncAgain=false;syncSoon(300)}
+}
+function applyPull(res){
+  const M=D.meta;let got=0;
+  for(const t of TYPES){const idx=new Map(D[t].map((r,i)=>[r.id,i]));
+    for(const sr of res[t]||[]){const r={};for(const k in sr){const v=sr[k];if(k==='s'||v===null||v===undefined||v==='')continue;r[k]=v}
+      const i=idx.get(r.id),l=i!=null?D[t][i]:null;
+      if(l&&(l.u||0)>=(r.u||0))continue;
+      const tomb=M.del.find(d=>d.t===t&&d.id===r.id);if(tomb&&tomb.u>=(r.u||0))continue;
+      r.v=0;if(l)D[t][i]=r;else{idx.set(r.id,D[t].length);D[t].push(r)}M.h[t+':'+r.id]=rh(r);got++}}
+  for(const d of res.deleted||[]){if(!D[d.t])continue;const i=D[d.t].findIndex(r=>r.id===d.id);
+    if(i>=0&&(D[d.t][i].u||0)<=d.u){D[d.t].splice(i,1);delete M.h[d.t+':'+d.id];got++}else if(i<0)delete M.h[d.t+':'+d.id]}
+  const s=res.settings;if(s&&(s.u||0)>(D.settings.u||0)){D.settings.price=+s.price||40;D.settings.bizName=s.bizName||'';D.settings.u=s.u;D.settings.v=0;M.h.settings=setHash();got++}
+  return got;
+}
+function syncLabel(){
+  if(!syncOn())return '';
+  if(syncing)return '⟳ Syncing…';
+  const n=pendingCount();
+  if(D.sync.err)return '⚠ '+(n?n+' not synced':'Sync error');
+  return n?'● '+n+' to sync':'✓ Synced';
+}
+function setSyncSt(){const e=$('#syncSt');if(e)e.textContent=syncLabel()}
+function agoTxt(ms){if(!ms)return 'never';const m=Math.round((Date.now()-ms)/60000);if(m<1)return 'just now';if(m<60)return m+' min ago';const h=Math.round(m/60);if(h<24)return h+' h ago';return fmtD(ymd(new Date(ms)))}
+function syncCard(){
+  if(GAS)return `<div class="card" id="syncCard"><h3 style="margin-top:0">Google Sheet</h3><div class="mu">Web version – all data is saved in your Google Sheet.</div>
+    <div class="mu" style="margin:6px 0">Last sync: <b>${agoTxt(D.sync.last)}</b> · ${esc(syncLabel())}${D.sync.err?`<br><span style="color:var(--red)">${esc(D.sync.err)}</span>`:''}</div>
+    <div class="row" style="flex-wrap:wrap"><button class="btn" onclick="syncNow(true)">Sync now</button><button class="btn sec" onclick="gasLogout()">Log out</button></div></div>`;
+  if(!D.sync.key)return `<div class="card" id="syncCard"><h3 style="margin-top:0">Google Sheet sync</h3>
+    <div class="mu">Connect your Google Sheet to save all data there and use the web version. The app still works without internet; changes are sent when online.</div>
+    <label>Web app URL</label><input id="syURL" placeholder="https://script.google.com/macros/s/…/exec" value="${esc(D.sync.url)}">
+    <label>Sync key</label><input id="syKey" placeholder="Key shown by setup">
+    <div class="row" style="margin-top:10px"><span class="sp"></span><button class="btn" onclick="connectSync()">Connect</button></div></div>`;
+  return `<div class="card" id="syncCard"><h3 style="margin-top:0">Google Sheet sync</h3><div class="mu">Connected. Changes are sent automatically when the phone is online.</div>
+    <div class="mu" style="margin:6px 0">Last sync: <b>${agoTxt(D.sync.last)}</b> · ${esc(syncLabel())}${D.sync.err?`<br><span style="color:var(--red)">${esc(D.sync.err)}</span>`:''}</div>
+    <div class="row" style="flex-wrap:wrap"><button class="btn" onclick="syncNow(true)">Sync now</button><button class="btn sec" onclick="disconnectSync()">Disconnect</button></div></div>`;
+}
+async function connectSync(){
+  const url=$('#syURL').value.trim(),key=$('#syKey').value.trim();
+  if(!/^https:\/\/script\.google\.com\/.+\/exec$/.test(url)){toast('Paste the web app URL (ends with /exec)');return}
+  if(!key){toast('Enter the sync key');return}
+  toast('Connecting…');const old={...D.sync};D.sync.url=url;
+  try{const r=await callApi({key,ping:1});if(!r||!r.ok)throw new Error(r&&r.error||'No reply');
+    D.sync={url,key,pull:0,last:0,err:''};persist();toast('Connected – syncing…');vMore();await syncNow(true);}
+  catch(e){D.sync=old;alertModal('Could not connect: '+(e.message||e))}
+}
+function disconnectSync(){if(!confirm('Stop syncing with Google Sheet? Data stays on this phone and in the Sheet.'))return;D.sync={url:D.sync.url,key:'',pull:0,last:0,err:''};persist();setSyncSt();vMore()}
+function gasLogout(){if(!confirm('Log out from the web version on this computer?'))return;D=blank();try{localStorage.removeItem(KEY)}catch(e){}gasLogin()}
+function gasLogin(){
+  $('#nav').innerHTML='';setHeader('Lottery Credit Book','Web version');
+  $('#view').innerHTML=`<div class="card" style="max-width:420px;margin:30px auto"><h3 style="margin-top:0">Sign in</h3><div class="mu">Enter your sync key. You can see it in the Google Sheet menu: Lottery Credit Book → Show sync key.</div>
+  <label>Sync key</label><input id="gKey" type="password" onkeydown="if(event.key==='Enter')gasDoLogin()"><div class="row" style="margin-top:12px"><span class="sp"></span><button class="btn" onclick="gasDoLogin()">Open</button></div></div>`;
+}
+async function gasDoLogin(){
+  const key=$('#gKey').value.trim();if(!key)return;toast('Checking…');
+  try{const r=await callApi({key,ping:1});if(!r||!r.ok)throw new Error(r&&r.error||'No reply');
+    D.sync.key=key;D.sync.pull=0;persist();$('#view').innerHTML='<div class="empty">Loading data from Google Sheet…</div>';await syncNow(false);render()}
+  catch(e){toast(String(e.message||e))}
+}
+window.addEventListener('online',()=>syncSoon(500));
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')syncSoon(500)});
+setInterval(()=>{if(syncOn())syncSoon(10)},GAS?30000:60000);
+
 /* ---------- online updates ---------- */
 function verInfo(){try{return NB&&AndroidBridge.versionInfo?JSON.parse(AndroidBridge.versionInfo()):null}catch(e){return null}}
 function updCard(){
@@ -619,7 +726,8 @@ window.onUpdateReady=function(ver,notes){
 };
 function rollbackUpd(){if(!confirm('Go back to the previous app version? Your data stays the same.'))return;AndroidBridge.rollback()}
 
-render();
+stamp();persist();
+if(GAS&&!D.sync.key)gasLogin();else{render();setSyncSt();syncSoon(1200)}
 try{window.AndroidBridge&&AndroidBridge.ready&&AndroidBridge.ready()}catch(e){}
 </script>
 </body>

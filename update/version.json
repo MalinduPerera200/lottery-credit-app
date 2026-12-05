@@ -1,1 +1,1 @@
-{"build": 11, "version": "2.0", "notes": "New Collect page: tap '+ Collect payment', pick date and seller, enter cash, win tickets and expenses. Shows owes, total and balance after. Tap a collected seller to edit or delete."}
+{"build": 12, "version": "2.1", "notes": "Google Sheet sync: Settings \u2192 Google Sheet sync. Data is saved to your Google Sheet when online, and you can use the web version."}
